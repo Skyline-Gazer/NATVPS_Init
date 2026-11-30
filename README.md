@@ -45,12 +45,36 @@ TLS 检查通过并不等于实际 REALITY 握手或公网映射通过，仍须�
 sh init.sh probe
 ```
 
-- 从 VPS 通过 IPv4 访问 Cloudflare trace，读取 loc 字段作为出口国家估计。该请求会向 Cloudflare 暴露 VPS 出口 IP；探测不发送节点凭据。
+- 从 VPS 分别通过 IPv4 与 IPv6 直连 Cloudflare trace，读取 ip 和 loc 字段作为出口地址和国家估计。绕过环境 HTTP 代理。若两个国家估计不同，区域池优先采用 IPv4；仅 IPv6 成功时采用 IPv6。该请求会向 Cloudflare 暴露 VPS 出口 IP；探测不发送节点凭据。
 - SG 优先测试 www.singtel.com、www.starhub.com、www.m1.com.sg、www.dbs.com.sg；JP 才优先测试 SoftBank 等日本候选；另有 HK、US、DE、GB、TW、KR 候选及通用候选。
-- 所有候选必须通过 TLS 1.3、ALPN h2、可信证书及主机名验证。使用 curl 的 time_appconnect 估计从连接开始到 TLS 建立的耗时（含 DNS/TCP，不是纯 RTT），区域候选优先，同组内按该耗时排序；无法测量时排在同组末尾。
+- 所有候选必须通过 TLS 1.3、ALPN h2、可信证书及主机名验证。使用 curl 的 time_appconnect 估计从连接开始到 TLS 建立的耗时（含 DNS/TCP，不是纯 RTT），优先选择通过更多可用地址族测试的候选，其次区域优先，同组内按最快通过的地址族的该耗时排序；无法测量时排在同组末尾。双栈 VPS 上只有一个地址族通过的候选仍可手动选择。
 - 无法识别国家时只评估通用候选，不假设 JP；全部失败则要求手工输入并重新验证。可以主动输入任何符合要求的自定义域名。
 - 地区匹配不保证目标实际服务器在同一地区（CDN/Anycast），单次测量也不是长期性能保证。通过探测不等于 REALITY 端到端可用。候选名称仅为待验证输入，并非保证可用的服务列表。
 - probe 会安装必要依赖，但不修改现有节点配置或服务。
+
+### Dual-stack IPv4 / IPv6
+
+安装时独立检测 IPv4 和 IPv6 出站 HTTPS，而不是只根据网卡上是否存在 IPv6 地址判断双栈：
+
+- 两种地址族均通过：报告 DUAL-STACK；检测到 IPv6 出站时自动使用 `::` 入站监听，并显式设置 `sockopt.v6only=false`，保留 IPv4 NAT 入口。
+- 只有 IPv4 通过：保留 IPv4 NAT 部署。IPv6 记为未验证，不代表永久不可用。
+- 只有 IPv6 通过：仍保留提供商分配的 IPv4 NAT 入口配置，使用双栈监听；IPv4 出站未验证。
+- 两种均未通过：停止安装/网络评估，检查连接后重试。
+- 出站继续使用 Freedom 默认地址选择（AsIs），不强制 IPv4 或 IPv6、不绑定出口 IP、不修改 DNS/内核设置。
+
+向导列出本机检测到的全局单播 IPv6 地址（2000::/3），供用户选择生成 IPv6 节点链接；留空则不添加新 IPv6 节点。默认 IPv6 公网端口等于内部监听端口，可以按服务商要求修改。公网 IPv6 地址必须由服务商确认可入站；出口 IPv6 不一定是公网入站地址。本脚本不自动修改服务商安全组或本机防火墙。
+
+本地验收实际尝试连接 127.0.0.1 和（双栈时）::1 的 TCP 监听。公网连通性需要从独立外部主机验证。
+
+已有节点无需重装：
+
+```sh
+sh init.sh self-update
+sh init.sh network
+sh init.sh link
+```
+
+network 重新探测出站；如果 IPv6 未验证则保留现有配置。确认后仅修改监听和可选的 IPv6 链接，保留 IPv4 URI、SNI、UUID、密钥、Short ID 和端口。失败尝试回滚。若已有 IPv6 链接且地址选择留空，保留旧链接；地址变更时重新运行 network 并选择新地址。
 
 ### NAT mapping
 
@@ -60,7 +84,7 @@ sh init.sh probe
 Client -> PUBLIC_IP:EXTERNAL_PORT -> NAT gateway -> VPS_PRIVATE_IP:INTERNAL_PORT
 ```
 
-例如外部端口 31001、内部端口 20876。客户端使用 31001。若有防火墙，只需放行实际使用的内部 TCP 端口；脚本不会修改防火墙、SSH、内核或服务商配置。无需开放 UDP 入站端口。
+例如外部端口 31001、内部端口 20876。客户端使用 31001。IPv6 直连（如提供商允许）使用 IPv6 公网地址与实际开放的 IPv6 TCP 端口，通常为内部监听端口。若有防火墙，只需放行实际使用的内部 TCP 端口；脚本不会修改防火墙、SSH、内核或服务商配置。无需开放 UDP 入站端口。
 
 ### Client import
 
@@ -70,7 +94,7 @@ sh init.sh link
 cat /root/xray-client.txt
 ```
 
-将生成的 VLESS URL 导入支持 REALITY / XTLS Vision 的客户端，例如 mihomo 兼容客户端。若客户端不支持 URI 导入，则按以下字段手动配置：
+双栈且选择 IPv6 地址时，link 输出两个独立 VLESS URI（IPv4 NAT 和 IPv6 直连），IPv6 字面量使用方括号。将需要的 VLESS URL 导入支持 REALITY / XTLS Vision 的客户端，例如 mihomo 兼容客户端。若客户端不支持 URI 导入，则按以下字段手动配置：
 
 | Field | Value |
 | --- | --- |
@@ -101,6 +125,8 @@ rc-update show | grep xray
 
 ```sh
 nc -vz PUBLIC_IP EXTERNAL_PORT
+# From an IPv6-capable external host, if IPv6 ingress is enabled:
+nc -6 -vz PUBLIC_IPV6 IPV6_PORT
 ```
 
 TCP 可达后，使用支持 REALITY 的客户端导入节点并验证真实代理请求及出口 IP。最后可在维护窗口重启 VPS，再确认服务自启及节点可用。若 TCP 不通，优先检查服务商映射、内部监听端口和防火墙；若 TCP 通但代理失败，检查 UUID、pbk、sid、SNI、Flow、客户端版本、系统时间。
@@ -115,6 +141,7 @@ TCP 可达后，使用支持 REALITY 的客户端导入节点并验证真实代�
 curl -fL https://raw.githubusercontent.com/Skyline-Gazer/NATVPS_Init/main/init.sh -o init.sh.new
 sh -n init.sh.new && mv init.sh.new init.sh
 sh init.sh probe
+sh init.sh network  # optional: enable dual-stack if IPv6 egress passes
 sh init.sh reconfigure
 sh init.sh link
 ```
@@ -139,7 +166,7 @@ sh init.sh self-update
 
 ### Backups
 
-维护操作备份位于 /root/natvps-backups/update-* 或 reconfigure-*，仅 root 可访问。保留旧配置和凭据，注意备份容量和访问控制。自动回滚以本地服务状态和监听为依据，不保证外部 NAT/客户端可用；断电或 SIGKILL 可能需要手工恢复。只支持本项目创建的单入站配置和节点链接，不支持任意第三方 Xray 布局。
+维护操作备份位于 /root/natvps-backups/update-*、network-* 或 reconfigure-*，仅 root 可访问。保留旧配置和凭据，注意备份容量和访问控制。自动回滚以本地服务状态和监听为依据，不保证外部 NAT/客户端可用；断电或 SIGKILL 可能需要手工恢复。只支持本项目创建的单入站配置和节点链接，不支持任意第三方 Xray 布局。
 
 ## Operations
 
@@ -148,6 +175,7 @@ sh init.sh self-update
 | `sh init.sh --help` | Usage |
 | `sh init.sh install` | Guided fresh installation |
 | `sh init.sh probe` | Detect egress and test candidate SNI hosts |
+| `sh init.sh network` | Detect egress, enable dual-stack listener, optionally generate IPv6 URI |
 | `sh init.sh reconfigure` | Re-evaluate/change SNI without rotating credentials |
 | `sh init.sh update` | Update Xray binary with backup and rollback |
 | `sh init.sh self-update` | Update the downloaded installer |
@@ -171,7 +199,7 @@ sh init.sh self-update
 
 The installer refuses to overwrite existing Xray resources. On handled failure or interruption after confirmation it attempts to remove only the Xray resources it created; APK dependencies remain installed. SIGKILL, power loss or a failed rollback may leave partial files or a stale /run/natvps-init.lock. Inspect service state and paths before removing stale resources. Do not blindly delete an existing installation.
 
-This tool supports guided fresh installation and explicit maintenance of its own installations. No unattended binary upgrades, uninstall, IPv6 listener, BBR tuning, SSH hardening or system-wide package upgrades are included. The release checksum detects archive corruption/mismatch; it is not an independent release signature.
+This tool supports guided fresh installation and explicit maintenance of its own installations. No unattended binary upgrades, uninstall, BBR tuning, SSH hardening or system-wide package upgrades are included. The release checksum detects archive corruption/mismatch; it is not an independent release signature.
 
 ## References
 
@@ -182,4 +210,4 @@ This tool supports guided fresh installation and explicit maintenance of its own
 
 ## Validation status
 
-Egress-aware SNI and maintenance implementation: actual Alpine/OpenRC installation, update/rollback, and end-to-end NAT/REALITY tests are required on the target VPS.
+Egress-aware dual-stack and maintenance implementation: actual Alpine/OpenRC installation, IPv4/IPv6 ingress and proxied egress, update/rollback, and end-to-end NAT/REALITY tests are required on the target VPS.
