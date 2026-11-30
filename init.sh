@@ -13,7 +13,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage() {
     cat <<'EOF'
 Usage: sh init.sh [install|probe|reconfigure|update|self-update|status|link|--help]
-  install   Interactive fresh installation (default, root + terminal)
+  install       Interactive fresh installation (default, root + terminal)
   probe         Detect egress and test candidate SNI hosts
   reconfigure   Change only SNI on an existing managed installation
   update        Update Xray binary in place, with rollback
@@ -71,7 +71,7 @@ probe_tls() {
         printf '%s\n' "$tls_output" | grep -q 'Verify return code: 0 (ok)'
 }
 probe_candidates() {
-    country=$(curl -4fsS --connect-timeout 4 --max-time 8 https://www.cloudflare.com/cdn-cgi/trace |
+    country=$(curl -4fsS --noproxy '*' --connect-timeout 4 --max-time 8 https://www.cloudflare.com/cdn-cgi/trace |
         awk -F= '$1=="loc" && $2 ~ /^[A-Z][A-Z]$/ {print $2; exit}') || country=''
     case "$country" in
         SG) candidates='www.singtel.com www.starhub.com www.m1.com.sg www.dbs.com.sg' ;;
@@ -90,7 +90,7 @@ probe_candidates() {
     for candidate in $candidates www.microsoft.com www.apple.com www.cloudflare.com; do
         if printf '%s\n' "$results" | awk -v h="$candidate" '$2==h {f=1} END {exit !f}'; then continue; fi
         if probe_tls "$candidate"; then
-            timing=$(curl -4sS -I --tlsv1.3 --tls-max 1.3 --connect-timeout 4 --max-time 8 \
+            timing=$(curl -4sS --noproxy '*' -I --tlsv1.3 --tls-max 1.3 --connect-timeout 4 --max-time 8 \
                 -o /dev/null -w '%{time_appconnect}' "https://$candidate/" 2>/dev/null) || timing=''
             ms=$(printf '%s\n' "$timing" | awk '/^[0-9]+(\.[0-9]+)?$/ && $1>0 {printf "%.0f", $1*1000}')
             ms=${ms:-999999}
@@ -114,7 +114,7 @@ select_sni() {
     else
         printf 'No candidate passed. Enter a custom SNI hostname: ' >&2
     fi
-    read -r chosen
+    read -r chosen || die "No SNI selection received."
     chosen=${chosen:-$recommended}
     valid_host "$chosen" || die "Invalid SNI."
     case "$chosen" in *.*) ;; *) die "SNI must be a qualified hostname." ;; esac
