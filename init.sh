@@ -12,9 +12,10 @@ LOCK=/run/natvps-init.lock
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage() {
     cat <<'EOF'
-Usage: sh init.sh [install|probe|reconfigure|update|self-update|status|link|--help]
+Usage: sh init.sh [install|probe|network|reconfigure|update|self-update|status|link|--help]
   install       Interactive fresh installation (default, root + terminal)
-  probe         Detect egress and test candidate SNI hosts
+  probe         Detect IPv4/IPv6 egress and test candidate SNI hosts
+  network       Enable dual-stack listener and optionally add an IPv6 link
   reconfigure   Change only SNI on an existing managed installation
   update        Update Xray binary in place, with rollback
   self-update   Update this script from repository main
@@ -36,7 +37,7 @@ case "$1" in
         [ "$(id -u)" = 0 ] || die "Run as root."
         cat "$CLIENT"
         exit 0 ;;
-    install|probe|reconfigure|update|self-update) action=$1 ;;
+    install|probe|network|reconfigure|update|self-update) action=$1 ;;
     *) usage >&2; exit 2 ;;
 esac
 
@@ -62,17 +63,47 @@ normalize_port() {
     awk -v p="$1" 'BEGIN { if (p < 1 || p > 65535) exit 1; printf "%d", p }'
 }
 
-# All probe requests are outbound IPv4; no secrets are sent.
+# Direct IPv4/IPv6 HTTPS probes send no node credentials.
 deps() { apk add --no-cache curl ca-certificates openssl unzip jq; }
-probe_tls() {
-    tls_output=$(timeout 8 openssl s_client -4 -connect "$1:443" -servername "$1" \
+trace_family() {
+    curl "-$1" -fsS --noproxy '*' --connect-timeout 4 --max-time 8 \
+        https://www.cloudflare.com/cdn-cgi/trace
+}
+detect_network() {
+    trace4=$(trace_family 4 2>/dev/null) || trace4=''
+    trace6=$(trace_family 6 2>/dev/null) || trace6=''
+    ip4=$(printf '%s\n' "$trace4" | awk -F= '$1=="ip" && $2 ~ /^[0-9.]+$/ {print $2; exit}')
+    ip6=$(printf '%s\n' "$trace6" | awk -F= '$1=="ip" && $2 ~ /^[0-9A-Fa-f:]+$/ && $2 ~ /:/ {print $2; exit}')
+    country4=$(printf '%s\n' "$trace4" | awk -F= '$1=="loc" && $2 ~ /^[A-Z][A-Z]$/ {print $2; exit}')
+    country6=$(printf '%s\n' "$trace6" | awk -F= '$1=="loc" && $2 ~ /^[A-Z][A-Z]$/ {print $2; exit}')
+    net4=0; net6=0
+    [ -z "$ip4" ] || net4=1
+    [ -z "$ip6" ] || net6=1
+    printf '\nIPv4 egress: %s (%s)\nIPv6 egress: %s (%s)\n' \
+        "${ip4:-UNVERIFIED}" "${country4:-UNKNOWN}" "${ip6:-UNVERIFIED}" "${country6:-UNKNOWN}" >&2
+    case "$net4:$net6" in
+        1:1) echo 'Network: DUAL-STACK egress verified.' >&2 ;;
+        1:0) echo 'Network: IPv4 verified; IPv6 unverified.' >&2 ;;
+        0:1) echo 'Network: IPv6 verified; IPv4 unverified (NAT ingress is separate).' >&2 ;;
+        *) die "Neither address family passed the direct HTTPS probe; check DNS, connectivity and retry." ;;
+    esac
+    country=${country4:-$country6}
+    if [ -n "$country4" ] && [ -n "$country6" ] && [ "$country4" != "$country6" ]; then
+        echo 'IPv4/IPv6 country estimates differ; using IPv4 for the regional candidate pool.' >&2
+    fi
+}
+probe_tls_family() {
+    tls_output=$(timeout 8 openssl s_client "-$2" -connect "$1:443" -servername "$1" \
         -verify_hostname "$1" -verify_return_error -tls1_3 -alpn h2 </dev/null 2>&1) || return 1
     printf '%s\n' "$tls_output" | grep -q 'ALPN protocol: h2' &&
         printf '%s\n' "$tls_output" | grep -q 'Verify return code: 0 (ok)'
 }
+probe_tls() {
+    [ "$net4" = 0 ] || { probe_tls_family "$1" 4 && return 0; }
+    [ "$net6" = 0 ] || { probe_tls_family "$1" 6 && return 0; }
+    return 1
+}
 probe_candidates() {
-    country=$(curl -4fsS --noproxy '*' --connect-timeout 4 --max-time 8 https://www.cloudflare.com/cdn-cgi/trace |
-        awk -F= '$1=="loc" && $2 ~ /^[A-Z][A-Z]$/ {print $2; exit}') || country=''
     case "$country" in
         SG) candidates='www.singtel.com www.starhub.com www.m1.com.sg www.dbs.com.sg' ;;
         JP) candidates='www.softbank.jp www.ntt.com www.kddi.com www.sony.jp' ;;
@@ -84,21 +115,37 @@ probe_candidates() {
         KR) candidates='www.samsung.com www.kt.com www.lg.com' ;;
         *) candidates='' ;;
     esac
-    printf '\nIPv4 egress country (Cloudflare estimate): %s\n' "${country:-UNKNOWN}" >&2
+    printf '\nRegional candidate country (Cloudflare estimate): %s\n' "${country:-UNKNOWN}" >&2
     printf 'Testing regional candidates, then global alternatives (TLS 1.3 / h2 / certificate)...\n' >&2
     results=''
     for candidate in $candidates www.microsoft.com www.apple.com www.cloudflare.com; do
         if printf '%s\n' "$results" | awk -v h="$candidate" '$2==h {f=1} END {exit !f}'; then continue; fi
-        if probe_tls "$candidate"; then
-            timing=$(curl -4sS --noproxy '*' -I --tlsv1.3 --tls-max 1.3 --connect-timeout 4 --max-time 8 \
-                -o /dev/null -w '%{time_appconnect}' "https://$candidate/" 2>/dev/null) || timing=''
-            ms=$(printf '%s\n' "$timing" | awk '/^[0-9]+(\.[0-9]+)?$/ && $1>0 {printf "%.0f", $1*1000}')
-            ms=${ms:-999999}
-            # Prefer verified regional candidates; rank within tier by handshake time.
+        passes=0
+        families=''
+        best=999999
+        for family in 4 6; do
+            case "$family" in
+                4) [ "$net4" = 1 ] || continue ;;
+                6) [ "$net6" = 1 ] || continue ;;
+            esac
+            if probe_tls_family "$candidate" "$family"; then
+                passes=$((passes+1))
+                families="$families IPv$family"
+                timing=$(curl "-$family" -sS --noproxy '*' -I --tlsv1.3 --tls-max 1.3 \
+                    --connect-timeout 4 --max-time 8 -o /dev/null -w '%{time_appconnect}' \
+                    "https://$candidate/" 2>/dev/null) || timing=''
+                ms=$(printf '%s\n' "$timing" | awk '/^[0-9]+(\.[0-9]+)?$/ && $1>0 {printf "%.0f", $1*1000}')
+                ms=${ms:-999999}
+                [ "$ms" -ge "$best" ] || best=$ms
+            fi
+        done
+        if [ "$passes" -gt 0 ]; then
+            # Prefer more verified families, then regional hosts, then measured latency.
             case " $candidates " in *" $candidate "*) tier=0 ;; *) tier=1 ;; esac
-            results=$(printf '%s\n%s %s %s\n' "$results" "$tier" "$candidate" "$ms")
-            if [ "$ms" = 999999 ]; then display='unknown'; else display="${ms}ms"; fi
-            printf '  PASS %-30s %s\n' "$candidate" "$display" >&2
+            tier=$(( (2-passes)*2 + tier ))
+            results=$(printf '%s\n%s %s %s\n' "$results" "$tier" "$candidate" "$best")
+            if [ "$best" = 999999 ]; then display='unknown'; else display="${best}ms"; fi
+            printf '  PASS %-30s %s [%s ]\n' "$candidate" "$display" "$families" >&2
         else
             printf '  FAIL %s\n' "$candidate" >&2
         fi
@@ -109,7 +156,7 @@ select_sni() {
     ranked=$(probe_candidates)
     recommended=$(printf '%s\n' "$ranked" | awk 'NF==3 {print $2; exit}')
     if [ -n "$recommended" ]; then
-        printf 'Recommended candidate: %s (regional tier first; measured handshake second)\n' "$recommended" >&2
+        printf 'Recommended candidate: %s (verified address families first; regional tier second; measured handshake third)\n' "$recommended" >&2
         printf 'REALITY SNI hostname [%s], or enter custom: ' "$recommended" >&2
     else
         printf 'No candidate passed. Enter a custom SNI hostname: ' >&2
@@ -147,10 +194,80 @@ confirm() {
     read -r answer
     case "$answer" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
 }
+
+# Use a real TCP connection test rather than assuming a wildcard socket is dual-stack.
+tcp_local() {
+    connected=$(curl -g -s --noproxy '*' --connect-timeout 2 --max-time 3 \
+        -o /dev/null -w '%{remote_ip}' "http://$1:$local_port/" 2>/dev/null) || :
+    [ -n "$connected" ]
+}
+# IPv6 egress IP is not automatically an inbound address. Only offer local global-unicast candidates.
+choose_ipv6_link() {
+    v6host=''
+    v6port="$local_port"
+    [ "$net6" = 1 ] || return 0
+    assigned=$(ip -6 addr show scope global 2>/dev/null |
+        awk '$1=="inet6" && $2 ~ /^[23][0-9a-fA-F]*:/ && $0 !~ /tentative|dadfailed|deprecated/ {sub(/\/.*/,"",$2);print $2}' | sort -u)
+    if [ -z "$assigned" ]; then
+        echo 'No local global-unicast IPv6 address detected. Keep NAT IPv4 link; IPv6 egress remains usable.'
+        return 0
+    fi
+    printf 'Local global-unicast IPv6 addresses (public inbound not verified):\n%s\n' "$assigned"
+    printf 'IPv6 address to advertise for direct ingress (blank = keep existing link, if any): '
+    read -r v6host || die "No IPv6 selection received."
+    [ -n "$v6host" ] || return 0
+    printf '%s\n' "$assigned" | grep -Fxq "$v6host" || die "Select an exact locally assigned IPv6 address."
+    printf 'IPv6 public TCP port [%s]: ' "$local_port"
+    read -r input || die "No IPv6 port received."
+    v6port=$(normalize_port "${input:-$local_port}") || die "Invalid IPv6 port."
+}
+append_ipv6_link() {
+    [ -n "$v6host" ] || return 0
+    awk -v h="$v6host" -v p="$v6port" '
+        NR==1 {
+            if ($0 !~ /^vless:\/\/[^@]+@[^?]+\?/) exit 1
+            sub(/@[^?]+\?/, "@[" h "]:" p "?")
+            sub(/#NAT-REALITY$/, "#NAT-REALITY-IPv6")
+            print
+        }
+    ' "$1" > "$tmp/ipv6-link"
+    [ -s "$tmp/ipv6-link" ] || die "Unable to generate IPv6 client link."
+    cat "$tmp/ipv6-link" >> "$1"
+}
+do_network() {
+    maintenance_begin
+    managed
+    detect_network
+    [ "$net6" = 1 ] || die "IPv6 egress unverified; preserving current service and links."
+    choose_ipv6_link
+    if [ -n "$v6host" ]; then
+        head -n 1 "$CLIENT" > "$tmp/client"
+        append_ipv6_link "$tmp/client"
+    else
+        cp "$CLIENT" "$tmp/client"
+    fi
+    jq '.inbounds[0].listen="::" |
+        .inbounds[0].streamSettings.sockopt.v6only=false' "$CONF/config.json" > "$tmp/config.json"
+    "$BIN" run -test -config "$tmp/config.json"
+    confirm 'Enable IPv4 + IPv6 wildcard listening and update selected links? Verify provider firewall first' || return 0
+    make_backup
+    changed=1
+    rc-service xray stop
+    install -m 640 -o root -g xray "$tmp/config.json" "$CONF/config.json"
+    install -m 600 "$tmp/client" "$CLIENT"
+    rc-service xray start
+    health || die "Dual-stack local health check failed."
+    complete=1
+    printf 'Dual-stack local TCP verified. Existing IPv4 NAT endpoint retained. Backup: %s\n' "$backup"
+    echo 'Use sh init.sh link; verify public IPv4 and IPv6 ingress independently from a client.'
+}
 health() {
     sleep 2
-    rc-service xray status &&
-        netstat -lnt | awk -v p="$local_port" '$1 ~ /^tcp/ && $4 ~ (":" p "$") {found=1} END {exit !found}'
+    rc-service xray status || return 1
+    tcp_local 127.0.0.1 || return 1
+    current_listen=$(jq -er '.inbounds[0].listen' "$CONF/config.json") || return 1
+    if [ "$current_listen" = "::" ]; then tcp_local '[::1]' || return 1; echo "Local IPv4 and IPv6 TCP checks passed."; else echo "Local IPv4 TCP check passed."; fi
+    return 0
 }
 managed() {
     for path in "$BIN" "$CONF/config.json" "$SERVICE" "$CLIENT"; do
@@ -159,6 +276,7 @@ managed() {
     jq -e '
         (.inbounds | length)==1 and
         .inbounds[0].protocol=="vless" and
+        (.inbounds[0].listen=="0.0.0.0" or .inbounds[0].listen=="::") and
         .inbounds[0].streamSettings.security=="reality" and
         (.inbounds[0].streamSettings.realitySettings.serverNames | length)==1
     ' "$CONF/config.json" >/dev/null || die "Not a supported installer-managed configuration."
@@ -188,7 +306,7 @@ maintenance_cleanup() {
         restored=1
         case "$action" in
             update) cp -p "$backup/xray" "$BIN" || restored=0 ;;
-            reconfigure)
+            reconfigure|network)
                 cp -p "$backup/config.json" "$CONF/config.json" || restored=0
                 cp -p "$backup/xray-client.txt" "$CLIENT" || restored=0 ;;
         esac
@@ -236,17 +354,18 @@ do_reconfigure() {
     old=$(jq -er '.inbounds[0].streamSettings.realitySettings.serverNames[0]' "$CONF/config.json")
     valid_host "$old" || die "Unsupported existing SNI."
     printf 'Current SNI: %s\n' "$old"
+    detect_network
     sni=$(select_sni)
     if [ "$sni" = "$old" ]; then echo 'SNI unchanged.'; complete=1; return; fi
     # Refuse stale/custom links rather than silently replacing mismatched credentials.
     jq -e --arg old "$old" '.inbounds[0].streamSettings.realitySettings.target == ($old + ":443")' "$CONF/config.json" >/dev/null ||
         die "Unsupported custom REALITY target."
     awk -v old="$old" -v new="$sni" '
-        NR!=1 {exit 1}
+        NR>2 {exit 1}
         {needle="&sni=" old "&"; pos=index($0,needle);
          if ($0 !~ /^vless:\/\// || pos==0) exit 1;
          print substr($0,1,pos-1) "&sni=" new "&" substr($0,pos+length(needle))}
-        END {if (NR!=1) exit 1}
+        END {if (NR<1 || NR>2) exit 1}
     ' "$CLIENT" > "$tmp/client"
     jq --arg sni "$sni" '.inbounds[0].streamSettings.realitySettings |=
         (.target=($sni+":443") | .serverNames=[$sni])' "$CONF/config.json" > "$tmp/config.json"
@@ -282,10 +401,11 @@ do_self_update() (
 )
 
 case "$action" in
-    probe) deps; ranked=$(probe_candidates); [ -n "$ranked" ] || die "No candidate passed."; printf 'Tier Host TLS-ms (999999 = unmeasured)\n%s\n' "$ranked"; exit 0 ;;
+    probe) deps; detect_network; ranked=$(probe_candidates); [ -n "$ranked" ] || die "No candidate passed."; printf 'Tier Host TLS-ms (999999 = unmeasured)\n%s\n' "$ranked"; exit 0 ;;
     self-update) apk add --no-cache curl ca-certificates; do_self_update; exit 0 ;;
     update) deps; do_update; exit 0 ;;
     reconfigure) deps; do_reconfigure; exit 0 ;;
+    network) deps; do_network; exit 0 ;;
 esac
 
 for path in "$BIN" "$CONF" "$SERVICE" "$CLIENT" /etc/runlevels/default/xray; do
@@ -313,10 +433,14 @@ if netstat -lnt | awk -v p="$local_port" '$1 ~ /^tcp/ && $4 ~ (":" p "$") {found
     die "Internal TCP port $local_port is already listening."
 fi
 deps
+detect_network
+listen=0.0.0.0
+if [ "$net6" = 1 ]; then listen=::; fi
+choose_ipv6_link
 sni=$(select_sni)
 release_prompt
-printf '\nPublic endpoint: %s:%s\nInternal listener: 0.0.0.0:%s\nTLS target: %s:443\nRelease: %s\n' \
-    "$host" "$public_port" "$local_port" "$sni" "$tag"
+printf '\nPublic endpoint: %s:%s\nInternal listener: %s port %s\nTLS target: %s:443\nRelease: %s\n' \
+    "$host" "$public_port" "$listen" "$local_port" "$sni" "$tag"
 printf 'Confirm fresh installation? [y/N]: '
 read -r answer
 case "$answer" in y|Y|yes|YES) ;; *) echo 'Cancelled.'; exit 0 ;; esac
@@ -378,7 +502,7 @@ cat > "$tmp/config.json" <<EOF
 {
   "log": {"loglevel": "warning"},
   "inbounds": [{
-    "listen": "0.0.0.0",
+    "listen": "$listen",
     "port": $local_port,
     "protocol": "vless",
     "settings": {
@@ -387,6 +511,7 @@ cat > "$tmp/config.json" <<EOF
     },
     "streamSettings": {
       "network": "raw",
+      "sockopt": {"v6only": false},
       "security": "reality",
       "realitySettings": {
         "show": false,
@@ -438,20 +563,18 @@ start_pre() {
 EOF
 chmod 755 "$SERVICE"
 rc-service xray start
-sleep 2
-rc-service xray status
-netstat -lnt | awk -v p="$local_port" '$1 ~ /^tcp/ && $4 ~ (":" p "$") {found=1} END {exit !found}' ||
-    die "Expected internal TCP listener not found."
+health || die "Expected local TCP listener(s) not reachable."
 rc-update add xray default
 
 client_created=1
 printf 'vless://%s@%s:%s?encryption=none&security=reality&sni=%s&fp=chrome&pbk=%s&sid=%s&type=tcp&flow=xtls-rprx-vision#NAT-REALITY\n' \
     "$uuid" "$host" "$public_port" "$sni" "$password" "$sid" > "$CLIENT"
+append_ipv6_link "$CLIENT"
 chmod 600 "$CLIENT"
 committed=1
 
 printf '\nLocal deployment successful. Configure provider TCP mapping %s -> %s.\n' "$public_port" "$local_port"
-printf 'Client link saved to %s (root only). Public connectivity is not yet verified.\n' "$CLIENT"
+printf 'Client link saved to %s (root only). Public IPv4/IPv6 connectivity is not yet verified.\n' "$CLIENT"
 printf 'Display private import URL now? [y/N]: '
 if read -r answer; then
     case "$answer" in y|Y|yes|YES) cat "$CLIENT" ;; esac
