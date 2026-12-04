@@ -16,8 +16,12 @@ case "$PROVIDER" in
       "$IMAGE" sh -eu -c 'cat /etc/os-release; uname -m; . /etc/os-release; test "$ID" = "$EXPECTED_OS"; case "$VERSION_ID" in "$EXPECTED_VERSION"|"$EXPECTED_VERSION".*) ;; *) exit 1;; esac; test "$(uname -m)" = "$EXPECTED_ARCH"; exec sh "$1"' sh "$TEST"
     ;;
   github-hosted)
-    . /etc/os-release
-    test "$ID" = "$OS" && test "$VERSION_ID" = "$VERSION"
+    expected_os=$OS
+    expected_version=$VERSION
+    (
+      . /etc/os-release
+      test "$ID" = "$expected_os" && test "$VERSION_ID" = "$expected_version"
+    )
     cat /etc/os-release
     timeout "$SECONDS_LIMIT" env -i PATH="$PATH" HOME="$HOME" CI=true sh "$TEST"
     ;;

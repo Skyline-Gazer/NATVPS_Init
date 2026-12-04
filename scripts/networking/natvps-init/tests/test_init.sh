@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 test "$(id -u)" = 0
 test -f /etc/alpine-release
 rc-status >/dev/null
-apk add --no-cache expect curl ca-certificates jq
+apk add --no-cache expect curl ca-certificates jq python3
 echo "SCRIPTSBOX_STAGE=install"
 expect <<'TCL'
 log_user 0
@@ -57,8 +57,18 @@ cp /etc/xray/config.json "$tmp/server.before"
 cp /root/xray-client.txt "$tmp/link.before"
 mkdir "$tmp/www"
 printf 'scriptsbox-e2e\n' > "$tmp/www/index.html"
-busybox httpd -f -p 127.0.0.1:18080 -h "$tmp/www" >/dev/null 2>&1 &
+python3 -m http.server 18080 --bind 127.0.0.1 --directory "$tmp/www" >/dev/null 2>&1 &
 http_pid=$!
+echo "SCRIPTSBOX_STAGE=verify-http-fixture"
+i=0
+while :; do
+    kill -0 "$http_pid"
+    if result=$(curl -fsS --max-time 2 --noproxy '*' http://127.0.0.1:18080/ 2>/dev/null) &&
+       [ "$result" = scriptsbox-e2e ]; then break; fi
+    i=$((i+1))
+    [ "$i" -lt 10 ] || { echo "SCRIPTSBOX_HTTP_FIXTURE=FAIL"; exit 1; }
+    sleep 1
+done
 link=$(head -n 1 /root/xray-client.txt)
 password=$(printf '%s\n' "$link" | sed -n 's/.*&pbk=\([^&]*\)&.*/\1/p')
 test -n "$password"
