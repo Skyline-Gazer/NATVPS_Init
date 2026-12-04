@@ -390,7 +390,7 @@ do_self_update() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
     curl -fL --connect-timeout 10 --max-time 60 \
-        https://raw.githubusercontent.com/Skyline-Gazer/NATVPS_Init/main/init.sh -o "$temp"
+        https://raw.githubusercontent.com/Skyline-Gazer/ScriptsBox/main/scripts/networking/natvps-init/init.sh -o "$temp"
     sh -n "$temp"
     grep -q '^# NATVPS_Init:' "$temp" || die "Unexpected downloaded file."
     if cmp -s "$temp" "$destination"; then echo 'Script is already up to date.'; exit 0; fi

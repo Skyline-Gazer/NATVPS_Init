@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Read-only validation for script/document pairs."""
+import ast
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+EXT = {".sh", ".bash", ".zsh", ".fish", ".py", ".ps1", ".bat", ".cmd", ".rb", ".pl", ".js", ".mjs", ".ts", ".lua"}
+KEYS = set("schema_version script summary language platforms entrypoint arguments interaction non_interactive silent dependencies privileges side_effects validation".split())
+
+
+class UniqueLoader(yaml.SafeLoader):
+    pass
+
+
+def mapping(loader, node):
+    result = {}
+    for k, v in node.value:
+        key = loader.construct_object(k)
+        if not isinstance(key, str) or key in result:
+            raise ValueError("duplicate or non-string YAML key")
+        result[key] = loader.construct_object(v)
+    return result
+
+
+UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+
+
+def string(x):
+    return isinstance(x, str) and bool(x.strip()) and x.strip().lower() not in {"tbd", "todo", "placeholder"}
+
+
+def strings(x):
+    return isinstance(x, list) and all(string(v) for v in x)
+
+
+def objects(x, keys, bool_keys=()):
+    return isinstance(x, list) and all(
+        isinstance(v, dict) and set(v) == set(keys)
+        and all(type(v[k]) is bool if k in bool_keys else string(v[k]) for k in keys)
+        for v in x
+    )
+
+
+def is_script(p):
+    if p.suffix.lower() in EXT:
+        return True
+    with p.open("rb") as f:
+        return f.read(2) == b"#!"
+
+
+def validate_doc(p, doc):
+    match = re.fullmatch(r"---\r?\n(.*?)\r?\n---\r?\n(.*)", doc.read_text(encoding="utf-8"), re.S)
+    if not match or not match[2].strip():
+        raise ValueError("expected YAML front matter and nonempty Markdown body")
+    d = yaml.load(match[1], Loader=UniqueLoader)
+    if not isinstance(d, dict) or set(d) != KEYS:
+        raise ValueError("front matter keys must exactly match v1 contract")
+    rules = {
+        "schema_version": type(d["schema_version"]) is int and d["schema_version"] == 1,
+        "script": d["script"] == p.name,
+        "platforms": strings(d["platforms"]) and bool(d["platforms"]),
+        "arguments": objects(d["arguments"], ("name", "description", "interactive"), ("interactive",)),
+        "interaction": d["interaction"] in ("none", "required", "optional", "mixed"),
+        "non_interactive": type(d["non_interactive"]) is bool or d["non_interactive"] == "partial",
+        "silent": type(d["silent"]) is bool,
+        "dependencies": objects(d["dependencies"], ("name", "version", "required_for")),
+        "side_effects": strings(d["side_effects"]),
+    }
+    for k in ("summary", "language", "entrypoint", "privileges"):
+        rules[k] = string(d[k])
+    v = d["validation"]
+    rules["validation"] = (
+        isinstance(v, dict) and set(v) == {"status", "tested_versions", "evidence"}
+        and v["status"] in ("unverified", "static", "runtime", "e2e")
+        and strings(v["tested_versions"]) and strings(v["evidence"])
+        and (not v["tested_versions"] and not v["evidence"] if v["status"] == "unverified"
+             else bool(v["evidence"]) and (v["status"] == "static" or bool(v["tested_versions"])))
+    )
+    failed = [k for k, ok in rules.items() if not ok]
+    if failed:
+        raise ValueError("invalid fields: " + ", ".join(failed))
+
+
+def syntax(p):
+    if p.suffix == ".py":
+        ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+    elif p.suffix in {".sh", ".bash"}:
+        with p.open(encoding="utf-8") as f:
+            first = f.readline()
+        shell = "bash" if p.suffix == ".bash" or "bash" in first else "sh"
+        subprocess.run([shell, "-n", str(p)], check=True)
+
+
+def main():
+    paths = []
+    errors = []
+    for folder in (ROOT / "scripts", ROOT / ".github/tools"):
+        for p in sorted(folder.rglob("*")):
+            if p.is_symlink():
+                errors.append(f"{p.relative_to(ROOT)}: symlinks are not allowed")
+            elif p.is_file():
+                paths.append(p)
+    scripts = [p for p in paths if is_script(p)]
+    expected = {}
+    for p in scripts:
+        doc = p.with_name(p.stem + "-storytell.md")
+        if doc in expected:
+            errors.append(f"{doc.relative_to(ROOT)}: ambiguous script stem")
+        expected[doc] = p
+        try:
+            validate_doc(p, doc)
+            syntax(p)
+        except (OSError, ValueError, SyntaxError, TypeError, yaml.YAMLError, subprocess.CalledProcessError) as exc:
+            errors.append(f"{p.relative_to(ROOT)}: {exc}")
+    for p in paths:
+        if p.name.endswith("-storytell.md") and p not in expected:
+            errors.append(f"{p.relative_to(ROOT)}: orphan storytell document")
+    if not scripts:
+        errors.append("no scripts found")
+    for error in errors:
+        print(error, file=sys.stderr)
+    if errors:
+        return 1
+    print(f"Validated {len(scripts)} script/document pairs")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
