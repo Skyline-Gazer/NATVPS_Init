@@ -13,6 +13,16 @@ dependencies:
   - {name: "POSIX shell", version: "unverified", required_for: "execution"}
 privileges: "Describe required permissions"
 side_effects: []
+testing:
+  required: true
+  type: e2e
+  test_matrix:
+    - os: alpine
+      versions: ["3.22"]
+      architectures: [amd64]
+      environment: {type: container, provider: docker}
+      entrypoint: tests/test_example.sh
+      timeout_seconds: 120
 validation:
   status: unverified
   tested_versions: []

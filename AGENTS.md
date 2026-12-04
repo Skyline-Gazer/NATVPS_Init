@@ -25,3 +25,9 @@
 - 发布 PR 必须通过 CI 及所有已启用的 code review bot（至少 CodeRabbit、Sourcery；已启用 Devin Review 时也包括它）审核。逐条读取所有 PR review comments（含行内评论和总结），确认问题、修复有效问题、添加适用的回归测试，在 dev 提交修复并回复对应证据，再请求原 reviewer 复审最新提交。不得仅凭 status success 推断问题已解决。
 - 所有有效问题必须修复并经原 reviewer 复审确认；误报必须提供可复现证据并经 reviewer 确认。不能自行标记未经确认的问题为已解决、关闭评论、降低门槛或要求 bot 无条件批准。所有 reviewer 完成最新提交审核，必要检查成功、实际要求的 approval 已取得、无未解决 review thread，且 Owner 明确授权后才可合并。限流、跳过、未运行或未确认均阻塞合并。
 - 合并 dev → main 使用 merge commit，保留分支历史；不删除 dev。
+
+## Compatibility testing
+
+- Every production script declares required E2E environments in its Markdown YAML front matter and supplies a real test. CI runs every matrix combination on disposable GitHub-hosted runners, containers or VMs; unsupported/bare-metal targets fail until an approved safe backend exists.
+- A syntax check, mock, or --help is not E2E. Test actual behavior, verify outputs and system state, test failure/recovery when applicable, and state exclusions precisely. Never claim support until the exact commit and environment pass.
+- Never bypass failures, skip required tests, shrink the matrix to hide a failure, fabricate results or use secrets/personal infrastructure. Test code and metadata changes require review. All matrix jobs must pass compatibility-tests before merge.

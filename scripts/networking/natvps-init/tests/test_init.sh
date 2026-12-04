@@ -1,0 +1,120 @@
+#!/bin/sh
+# Actual installation and update in a disposable Alpine OpenRC VM.
+set -eu
+umask 077
+cd "$(dirname "$0")/.."
+test "$(id -u)" = 0
+test -f /etc/alpine-release
+rc-status >/dev/null
+apk add --no-cache expect curl ca-certificates jq
+echo "SCRIPTSBOX_STAGE=install"
+expect <<'TCL'
+log_user 0
+set timeout 300
+expect_before timeout {exit 1}
+spawn sh init.sh install
+expect "Public IPv4 address or DNS hostname:"
+send "127.0.0.1\r"
+expect "External TCP port assigned by provider:"
+send "20876\r"
+expect "Internal TCP listen port"
+send "\r"
+expect {
+    "IPv6 address to advertise" {send "\r"; exp_continue}
+    "REALITY SNI hostname" {send "\r"}
+    "No candidate passed" {exit 1}
+    eof {exit 1}
+}
+expect "Xray release tag"
+send "v26.7.11\r"
+expect "Confirm fresh installation?"
+send "y\r"
+expect "Display private import URL now?"
+send "n\r"
+expect eof
+set result [wait]
+exit [lindex $result 3]
+TCL
+echo "SCRIPTSBOX_STAGE=verify-install"
+rc-service xray status >/dev/null
+rc-update show default | grep -q xray
+/usr/local/bin/xray run -test -config /etc/xray/config.json >/dev/null 2>&1
+test "$(stat -c '%a' /root/xray-client.txt)" = 600
+test "$(stat -c '%a' /etc/xray/config.json)" = 640
+test "$(id -u xray)" != 0
+echo "SCRIPTSBOX_XRAY_BEFORE=26.7.11"
+/usr/local/bin/xray version | head -n 1 | grep -q '26.7.11'
+tmp=$(mktemp -d)
+client_pid=""
+http_pid=""
+cleanup() {
+    [ -z "$client_pid" ] || kill "$client_pid" 2>/dev/null || :
+    [ -z "$http_pid" ] || kill "$http_pid" 2>/dev/null || :
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+cp /etc/xray/config.json "$tmp/server.before"
+cp /root/xray-client.txt "$tmp/link.before"
+mkdir "$tmp/www"
+printf 'scriptsbox-e2e\n' > "$tmp/www/index.html"
+busybox httpd -f -p 127.0.0.1:18080 -h "$tmp/www" >/dev/null 2>&1 &
+http_pid=$!
+link=$(head -n 1 /root/xray-client.txt)
+password=$(printf '%s\n' "$link" | sed -n 's/.*&pbk=\([^&]*\)&.*/\1/p')
+test -n "$password"
+jq --arg password "$password" '
+  .inbounds[0] as $i |
+  {log:{loglevel:"error"},inbounds:[{listen:"127.0.0.1",port:10808,protocol:"socks",settings:{auth:"noauth"}}],
+  outbounds:[{protocol:"vless",settings:{vnext:[{address:"127.0.0.1",port:$i.port,users:[{id:$i.settings.clients[0].id,encryption:"none",flow:"xtls-rprx-vision"}]}]},
+  streamSettings:{network:"raw",security:"reality",realitySettings:{fingerprint:"chrome",serverName:$i.streamSettings.realitySettings.serverNames[0],password:$password,shortId:$i.streamSettings.realitySettings.shortIds[0]}}}]}
+' /etc/xray/config.json > "$tmp/client.json"
+/usr/local/bin/xray run -config "$tmp/client.json" >/dev/null 2>&1 &
+client_pid=$!
+probe() {
+    i=0
+    while [ "$i" -lt 10 ]; do
+        if result=$(curl -fsS --max-time 5 --noproxy '' --socks5-hostname 127.0.0.1:10808 http://127.0.0.1:18080/ 2>/dev/null) &&
+           [ "$result" = scriptsbox-e2e ]; then return 0; fi
+        i=$((i+1))
+        sleep 2
+    done
+    return 1
+}
+echo "SCRIPTSBOX_STAGE=proxy-before-update"
+probe
+echo "SCRIPTSBOX_STAGE=update"
+expect <<'TCL'
+log_user 0
+set timeout 300
+expect_before timeout {exit 1}
+spawn sh init.sh update
+expect "Xray release tag"
+send "v26.9.9\r"
+expect "Replace Xray binary and restart service?"
+send "y\r"
+expect eof
+set result [wait]
+exit [lindex $result 3]
+TCL
+cmp -s "$tmp/server.before" /etc/xray/config.json
+cmp -s "$tmp/link.before" /root/xray-client.txt
+rc-service xray status >/dev/null
+/usr/local/bin/xray version | head -n 1 | grep -q '26.9.9'
+echo "SCRIPTSBOX_XRAY_AFTER=26.9.9"
+echo "SCRIPTSBOX_STAGE=proxy-after-update"
+probe
+echo "SCRIPTSBOX_STAGE=reject-reinstall"
+expect <<'TCL'
+log_user 0
+set timeout 30
+expect_before timeout {exit 1}
+spawn sh init.sh install
+expect eof
+set result [wait]
+if {[lindex $result 3] == 0} {exit 1}
+exit 0
+TCL
+cmp -s "$tmp/server.before" /etc/xray/config.json
+cmp -s "$tmp/link.before" /root/xray-client.txt
+probe
+echo "SCRIPTSBOX_STAGE=passed"

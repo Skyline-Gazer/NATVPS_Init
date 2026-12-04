@@ -62,8 +62,8 @@ def validate_doc(p, doc):
     if not match or not match[2].strip():
         raise ValueError("expected YAML front matter and nonempty Markdown body")
     d = yaml.load(match[1], Loader=UniqueLoader)
-    if not isinstance(d, dict) or set(d) != KEYS:
-        raise ValueError("front matter keys must exactly match schema version 1")
+    if not isinstance(d, dict) or not (KEYS <= set(d) <= KEYS | {"testing"}):
+        raise ValueError("front matter keys must match schema version 1 (optional testing)")
     rules = {
         "schema_version": type(d["schema_version"]) is int and d["schema_version"] == 1,
         "script": d["script"] == p.name,
@@ -102,11 +102,16 @@ def interpreter(p):
                 args = words[1:]
                 if args and args[0] == "-S":
                     args = args[1:]
+                while args and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", args[0]):
+                    args = args[1:]
+                words = args
                 name = Path(args[0]).name if args else ""
             if re.fullmatch(r"python(?:[23](?:\.[0-9]+)?)?", name):
                 return "python"
             if name in {"sh", "ash", "dash", "bash"}:
-                return "bash" if name == "bash" else "sh"
+                if name == "bash" and words[1:3] == ["-O", "extglob"]:
+                    return "bash-extglob"
+                return name
             # Do not parse a different explicitly declared language as shell/Python.
             return None
     return {".py": "python", ".sh": "sh", ".bash": "bash"}.get(suffix)
@@ -120,13 +125,17 @@ def syntax(p):
         subprocess.run(["sh", "-n", str(p)], check=True)
     elif kind == "bash":
         subprocess.run(["bash", "-n", str(p)], check=True)
+    elif kind == "bash-extglob":
+        subprocess.run(["bash", "-O", "extglob", "-n", str(p)], check=True)
+    elif kind == "ash":
+        subprocess.run(["busybox", "ash", "-n", str(p)], check=True)
+    elif kind == "dash":
+        subprocess.run(["dash", "-n", str(p)], check=True)
 
 
 def orphan_document(p):
     match = front_matter(p)
     if match is None:
-        if p.read_text(encoding="utf-8").startswith("---\n"):
-            raise ValueError("invalid YAML front matter")
         return False
     data = yaml.load(match[1], Loader=UniqueLoader)
     return isinstance(data, dict) and "script" in data
@@ -161,6 +170,8 @@ def main():
             errors.append(f"{doc.relative_to(ROOT)}: ambiguous script stem")
         expected[doc] = p
         try:
+            if doc not in paths:
+                raise ValueError("companion document must be tracked")
             validate_doc(p, doc)
             syntax(p)
         except (OSError, ValueError, SyntaxError, TypeError, yaml.YAMLError, subprocess.CalledProcessError) as exc:

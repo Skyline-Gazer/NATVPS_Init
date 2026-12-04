@@ -14,6 +14,8 @@ dependencies:
   - {name: PyYAML, version: "6.0.2 (CI pin)", required_for: "parse YAML"}
   - {name: Git, version: "unverified", required_for: "enumerate tracked files"}
   - {name: sh, version: "unverified", required_for: "POSIX shell syntax"}
+  - {name: BusyBox, version: "unverified", required_for: "ash syntax"}
+  - {name: dash, version: "unverified", required_for: "dash syntax"}
   - {name: bash, version: "unverified", required_for: "Bash syntax"}
 privileges: "Read-only repository access; no root"
 side_effects: []

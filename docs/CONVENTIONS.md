@@ -34,3 +34,11 @@ Explain purpose, complete usage and defaults, interaction/TTY/quiet behavior, de
 ## Enforcement
 
 CI checks script/document pairing (including orphan documents that contain script metadata), YAML fields/types/enums, and recognized POSIX/Bash/Python syntax, including supported shebangs and case-insensitive extensions; review checks semantic accuracy and evidence. Update the index and companion in the same PR if behavior changes. Changes go to dev first; main accepts only reviewed dev → main PRs. CI cannot establish semantic correctness or actual runtime compatibility.
+
+## Compatibility testing
+
+Production scripts under scripts/ require testing.required: true, testing.type: e2e and nonempty testing.test_matrix. Each group specifies os, versions (strings), architectures, environment.type/provider, entrypoint (tracked tests/*.sh relative to the script directory), and timeout_seconds (10–1200). The versions and architectures form a Cartesian product. Test helpers under tests/ and CI tools under .github/tools/ require documentation and appropriate tests but not recursive E2E matrices. The checked-in allowlist supports Docker (Alpine, Ubuntu, Debian), GitHub-hosted Ubuntu VM, and QEMU Alpine OpenRC VM. Unknown environments, including bare-metal, fail rather than skip. Expand the reviewed allowlist for additional environments. Never point public PRs at personal infrastructure.
+
+Run all declared combinations on release PRs; no continue-on-error. Required check: compatibility-tests. Test targets are not confirmed supported until successful CI for the reviewed commit. Record workflow run, OS and architecture, actual dependency versions, commands, scope and exclusions. E2E must invoke the script and assert outcomes, not just syntax or --help. Do not shrink the matrix to hide failures. No secrets or production systems.
+
+Architecture reference: https://e2e.com/blog/write-a-test-once-run-it-anywhere and https://e2e.com/blog/test-your-macos-app-with-e2e. Adopt separation of targets, environment provisioning, actual actions, deterministic assertions and reports; no dependency on e2e.com's GUI engine for CLI tests. For future native macOS GUI tests, evaluate @e2e-dev/desktop (experimental, permissions and exact version pin required); do not claim it works on GitHub-hosted macOS until verified.

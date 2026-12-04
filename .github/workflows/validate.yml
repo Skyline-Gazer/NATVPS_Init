@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
       - name: Install validator dependency
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y busybox
           python3 -m venv .venv
           .venv/bin/pip install PyYAML==6.0.2
       - name: Validate documentation and syntax

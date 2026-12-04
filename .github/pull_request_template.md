@@ -9,6 +9,8 @@
 
 ## Tests
 
+- [ ] All declared compatibility matrix jobs actually executed and passed; tested versions and limitations recorded. No skipped or mocked E2E.
+
 List commands, results, tested versions and limitations. Do not claim unperformed tests.
 
 ## Review

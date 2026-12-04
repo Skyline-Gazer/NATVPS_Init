@@ -17,9 +17,28 @@ class ValidatorTests(unittest.TestCase):
             for name, text in [("bad.PY", "return\n"), ("python-tool", "#!/usr/bin/env python3\nreturn\n")]:
                 with self.subTest(name=name), self.assertRaises(SyntaxError):
                     validate.syntax(self.file(d, name, text))
-            for name, text in [("bad.SH", "if\n"), ("shell-tool", "#!/bin/sh\nif\n"), ("bash-tool", "#!/usr/bin/env -S bash\nif\n")]:
+            for name, text in [("bad.SH", "if\n"), ("shell-tool", "#!/bin/sh\nif\n"), ("bash-tool", "#!/usr/bin/env -S bash\nif\n"), ("env-tool", "#!/usr/bin/env -S LC_ALL=C bash\nif\n")]:
                 with self.subTest(name=name), self.assertRaises(validate.subprocess.CalledProcessError):
                     validate.syntax(self.file(d, name, text))
+
+    def test_shell_options_and_markdown(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.file(d, "ash-tool", "#!/bin/ash\nfunction status() { :; }\n")
+            with patch.object(validate.subprocess, "run") as run:
+                validate.syntax(p)
+                run.assert_called_once_with(["busybox", "ash", "-n", str(p)], check=True)
+            validate.syntax(self.file(d, "extglob", "#!/usr/bin/env -S bash -O extglob\ncase x in +([a-z])) :;; esac\n"))
+            self.assertFalse(validate.orphan_document(self.file(d, "README.md", "---\n\n# Notes\n")))
+
+    def test_untracked_document(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "scripts" / "test").mkdir(parents=True)
+            self.file(root / "scripts" / "test", "a.sh", "echo ok\n")
+            self.file(root / "scripts" / "test", "a.md", "doc\n")
+            with patch.object(validate, "ROOT", root), patch.object(validate.subprocess, "check_output", return_value=b"scripts/test/a.sh\0"), patch.object(validate, "validate_doc") as check:
+                self.assertEqual(validate.main(), 1)
+                check.assert_not_called()
 
     def test_orphan_yaml(self):
         with tempfile.TemporaryDirectory() as d:
@@ -33,7 +52,8 @@ class ValidatorTests(unittest.TestCase):
             root = Path(d)
             (root / "scripts").mkdir()
             self.file(root / "scripts", "a.sh", "echo ok\n")
-            with patch.object(validate, "ROOT", root), patch.object(validate.subprocess, "check_output", return_value=b"scripts/a.sh\0"), patch.object(validate, "validate_doc"), patch.object(validate, "syntax"):
+            self.file(root / "scripts", "a.md", "doc\n")
+            with patch.object(validate, "ROOT", root), patch.object(validate.subprocess, "check_output", return_value=b"scripts/a.sh\0scripts/a.md\0"), patch.object(validate, "validate_doc"), patch.object(validate, "syntax"):
                 self.assertEqual(validate.main(), 1)
 
 

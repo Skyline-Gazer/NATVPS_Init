@@ -1,0 +1,69 @@
+name: Compatibility
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate matrix
+        id: matrix
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install PyYAML==6.0.2
+          matrix=$(.venv/bin/python .github/tools/generate_matrix.py)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+  execute:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: E2E ${{ matrix.id }} / ${{ matrix.os }} ${{ matrix.version }} / ${{ matrix.arch }} / ${{ matrix.provider }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run E2E
+        env:
+          SCRIPT: ${{ matrix.script }}
+          TEST: ${{ matrix.test }}
+          OS: ${{ matrix.os }}
+          VERSION: ${{ matrix.version }}
+          ARCH: ${{ matrix.arch }}
+          PROVIDER: ${{ matrix.provider }}
+          IMAGE: ${{ matrix.image }}
+          SECONDS_LIMIT: ${{ matrix.timeout }}
+        run: |
+          bash .github/tools/run_compatibility.sh | tee compatibility.log
+          printf 'PASS: %s %s %s %s (%s)\n' "$OS" "$VERSION" "$ARCH" "$PROVIDER" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: compatibility-${{ matrix.id }}
+          path: compatibility.log
+          if-no-files-found: error
+          retention-days: 30
+  compatibility-tests:
+    name: compatibility-tests
+    if: always()
+    needs: [plan, execute]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all matrix jobs
+        env:
+          PLAN: ${{ needs.plan.result }}
+          EXECUTE: ${{ needs.execute.result }}
+        run: |
+          test "$PLAN" = success
+          test "$EXECUTE" = success

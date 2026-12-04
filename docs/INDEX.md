@@ -7,3 +7,5 @@
 仓库维护工具：[validate.py](../.github/tools/validate.py) · [validate.md](../.github/tools/validate.md)。
 
 Validator regression tests: [test_validate.py](../.github/tools/test_validate.py) · [test_validate.md](../.github/tools/test_validate.md).
+
+Compatibility tooling: [matrix generator](../.github/tools/generate_matrix.md) · [test runner](../.github/tools/run_compatibility.md) · [NAT VPS E2E](../scripts/networking/natvps-init/tests/test_init.md).

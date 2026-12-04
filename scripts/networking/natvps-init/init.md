@@ -4,7 +4,7 @@ script: init.sh
 summary: "Alpine NAT VPS 初始化及 Xray 服务维护"
 language: shell
 platforms:
-  - "Alpine Linux (BusyBox ash / OpenRC; x86_64, aarch64)"
+  - "Alpine 3.22.6 / 3.23.6 (test targets; amd64 / arm64; OpenRC VM)"
 entrypoint: "sh init.sh"
 arguments:
   - {name: "install (default)", description: "全新安装；要求终端及确认", interactive: true}
@@ -29,6 +29,18 @@ privileges: "安装、probe、维护及 link 需要 root；status/help 不显式
 side_effects:
   - "probe 会安装 APK 软件包；安装/维护会写入系统目录、创建用户或重启服务"
   - "网络探测向第三方暴露出口 IP；link 输出敏感凭据"
+testing:
+  required: true
+  type: e2e
+  test_matrix:
+    - os: alpine
+      versions: ["3.22.6", "3.23.6"]
+      architectures: [amd64, arm64]
+      environment:
+        type: vm
+        provider: qemu
+      entrypoint: tests/test_init.sh
+      timeout_seconds: 900
 validation:
   status: unverified
   tested_versions: []
@@ -252,3 +264,7 @@ This tool supports guided fresh installation and explicit maintenance of its own
 ## Validation status
 
 Egress-aware dual-stack and maintenance implementation: actual Alpine/OpenRC installation, IPv4/IPv6 ingress and proxied egress, update/rollback, and end-to-end NAT/REALITY tests are required on the target VPS.
+
+## Automated compatibility tests
+
+The declared matrix targets actual Alpine VMs. See [test_init.md](tests/test_init.md) for scope and exclusions. These are test targets, not verified compatibility claims until CI succeeds. Actual provider NAT and public IPv6 ingress require external verification.

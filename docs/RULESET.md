@@ -7,7 +7,7 @@ Settings → General → Default branch: dev. GitHub 默认 PR base 因此可能
 Settings → Rules → Rulesets → New branch ruleset.
 - Name: protect-main; Enforcement: Active; Target: Include by pattern: main; Bypass list: empty.
 - Require a pull request before merging: 1 required approval; dismiss stale approvals; require approval of most recent reviewable push; require conversation resolution. Code owner review off.
-- Require status checks: script-docs and release-source (GitHub Actions), CodeRabbit (CodeRabbit app), Sourcery (select exact published status and app after installation/first review), and Devin Review if enabled (select its published status and source). Require branches up to date.
+- Require status checks: script-docs, release-source and compatibility-tests (GitHub Actions), CodeRabbit (CodeRabbit app), Sourcery review (Sourcery app), and Devin Review if enabled (select its published status and source). Require branches up to date.
 - Restrict deletions; block force pushes. Restrict updates/creations off; require linear history off. Use merge commit for dev → main; do not delete dev.
 - Repo Settings → General → Pull Requests: allow merge commits; automatic merge off; automatic head branch deletion off.
 - CodeRabbit automatic approvals on; author-triggered approval off; fail commit status on error. A CodeRabbit check can pass when skipped or rate limited; the actual approval on the latest commit is necessary. No self-approval, no bypass.
