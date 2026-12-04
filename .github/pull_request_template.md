@@ -13,4 +13,4 @@ List commands, results, tested versions and limitations. Do not claim unperforme
 
 ## Review
 
-For release PRs: base main, head dev (same repository); CI and CodeRabbit approval on latest commit required. Resolve valid findings before requesting re-review. No merge before Owner authorization.
+For release PRs: base main, head dev (same repository); CI, CodeRabbit approval, and completed reviews by CodeRabbit, Sourcery and any other enabled review bot (including Devin Review if enabled) on latest commit required. For each finding, provide fix commit and test evidence (or substantiated false-positive evidence), request reviewer confirmation, and resolve only confirmed threads. No skipped/rate-limited reviews or unresolved comments. No merge before Owner authorization.

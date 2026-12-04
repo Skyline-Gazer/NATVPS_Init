@@ -25,4 +25,4 @@ validation:
 
 # Validator
 
-Run from any directory with Python and PyYAML available. Requires a Git checkout and tracks only Git-indexed files. Takes no arguments; prints errors or a success summary. Does not execute user scripts, install dependencies or perform runtime tests. It validates metadata shape and shell/Python syntax only; semantic review remains mandatory.
+Run from any directory with Python and PyYAML available. Requires a Git checkout and tracks only Git-indexed files. Takes no arguments; prints errors or a success summary. Does not execute user scripts, install dependencies or perform runtime tests. It validates metadata shape and recognized POSIX/Bash/Python syntax (including case-insensitive suffixes and supported shebangs) only; semantic review remains mandatory.

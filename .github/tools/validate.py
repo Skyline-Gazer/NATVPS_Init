@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only validation for script/document pairs."""
-import ast
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -53,8 +53,12 @@ def is_script(p):
         return f.read(2) == b"#!"
 
 
+def front_matter(doc):
+    return re.fullmatch(r"---\r?\n(.*?)\r?\n---\r?\n(.*)", doc.read_text(encoding="utf-8"), re.S)
+
+
 def validate_doc(p, doc):
-    match = re.fullmatch(r"---\r?\n(.*?)\r?\n---\r?\n(.*)", doc.read_text(encoding="utf-8"), re.S)
+    match = front_matter(doc)
     if not match or not match[2].strip():
         raise ValueError("expected YAML front matter and nonempty Markdown body")
     d = yaml.load(match[1], Loader=UniqueLoader)
@@ -86,14 +90,44 @@ def validate_doc(p, doc):
         raise ValueError("invalid fields: " + ", ".join(failed))
 
 
+def interpreter(p):
+    suffix = p.suffix.lower()
+    with p.open("rb") as f:
+        first = f.readline(4096)
+    if first.startswith(b"#!"):
+        words = shlex.split(first[2:].decode("utf-8").strip())
+        if words:
+            name = Path(words[0]).name
+            if name == "env":
+                args = words[1:]
+                if args and args[0] == "-S":
+                    args = args[1:]
+                name = Path(args[0]).name if args else ""
+            if re.fullmatch(r"python(?:[23](?:\.[0-9]+)?)?", name):
+                return "python"
+            if name in {"sh", "ash", "dash", "bash"}:
+                return "bash" if name == "bash" else "sh"
+            # Do not parse a different explicitly declared language as shell/Python.
+            return None
+    return {".py": "python", ".sh": "sh", ".bash": "bash"}.get(suffix)
+
+
 def syntax(p):
-    if p.suffix == ".py":
-        ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
-    elif p.suffix in {".sh", ".bash"}:
-        with p.open(encoding="utf-8") as f:
-            first = f.readline()
-        shell = "bash" if p.suffix == ".bash" or "bash" in first else "sh"
-        subprocess.run([shell, "-n", str(p)], check=True)
+    kind = interpreter(p)
+    if kind == "python":
+        compile(p.read_bytes(), str(p), "exec")
+    elif kind in {"sh", "bash"}:
+        subprocess.run([kind, "-n", str(p)], check=True)
+
+
+def orphan_document(p):
+    match = front_matter(p)
+    if match is None:
+        if p.read_text(encoding="utf-8").startswith("---\n"):
+            raise ValueError("invalid YAML front matter")
+        return False
+    data = yaml.load(match[1], Loader=UniqueLoader)
+    return isinstance(data, dict) and "script" in data
 
 
 def main():
@@ -118,6 +152,8 @@ def main():
     scripts = [p for p in paths if is_script(p)]
     expected = {}
     for p in scripts:
+        if p.parent == ROOT / "scripts":
+            errors.append(f"{p.relative_to(ROOT)}: script requires a category directory")
         doc = p.with_name(p.stem + ".md")
         if doc in expected:
             errors.append(f"{doc.relative_to(ROOT)}: ambiguous script stem")
@@ -128,8 +164,12 @@ def main():
         except (OSError, ValueError, SyntaxError, TypeError, yaml.YAMLError, subprocess.CalledProcessError) as exc:
             errors.append(f"{p.relative_to(ROOT)}: {exc}")
     for p in paths:
-        if p.suffix == ".md" and p not in expected and re.search(r"^---\r?\n(?:(?!^---\s*$).)*?^script\s*:", p.read_text(encoding="utf-8"), re.M | re.S):
-            errors.append(f"{p.relative_to(ROOT)}: orphan script documentation")
+        if p.suffix.lower() == ".md" and p not in expected:
+            try:
+                if orphan_document(p):
+                    errors.append(f"{p.relative_to(ROOT)}: orphan script documentation")
+            except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
+                errors.append(f"{p.relative_to(ROOT)}: {exc}")
     if not scripts:
         errors.append("no scripts found")
     for error in errors:

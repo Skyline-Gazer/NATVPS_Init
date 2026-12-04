@@ -33,4 +33,4 @@ Explain purpose, complete usage and defaults, interaction/TTY/quiet behavior, de
 
 ## Enforcement
 
-CI checks script/document pairing (including orphan documents that contain script metadata), YAML fields/types/enums, and shell/Python syntax; review checks semantic accuracy and evidence. Update the index and companion in the same PR if behavior changes. Changes go to dev first; main accepts only reviewed dev → main PRs. CI cannot establish semantic correctness or actual runtime compatibility.
+CI checks script/document pairing (including orphan documents that contain script metadata), YAML fields/types/enums, and recognized POSIX/Bash/Python syntax, including supported shebangs and case-insensitive extensions; review checks semantic accuracy and evidence. Update the index and companion in the same PR if behavior changes. Changes go to dev first; main accepts only reviewed dev → main PRs. CI cannot establish semantic correctness or actual runtime compatibility.

@@ -22,6 +22,6 @@
 
 - dev 是默认开发分支。所有变更先提交到 dev；需要隔离时从 dev 创建短期分支并先合入 dev。
 - main 只接受同仓库 dev → main 的 PR；禁止直接 push main、强推、绕过检查或自动合并。不要从 main 创建开发分支。
-- PR 必须通过 CI 及独立 code review bot 审核。修复有效问题并让 bot 重新审核最新提交；不能自行标记未经确认的问题为已解决，不能要求 bot 无条件批准。
-- 未获得实际 bot approval、检查失败、审核被跳过或限流、有未解决 review thread 时不得合并。Owner 明确授权前不合并。
+- 发布 PR 必须通过 CI 及所有已启用的 code review bot（至少 CodeRabbit、Sourcery；已启用 Devin Review 时也包括它）审核。逐条读取所有 PR review comments（含行内评论和总结），确认问题、修复有效问题、添加适用的回归测试，在 dev 提交修复并回复对应证据，再请求原 reviewer 复审最新提交。不得仅凭 status success 推断问题已解决。
+- 所有有效问题必须修复并经原 reviewer 复审确认；误报必须提供可复现证据并经 reviewer 确认。不能自行标记未经确认的问题为已解决、关闭评论、降低门槛或要求 bot 无条件批准。所有 reviewer 完成最新提交审核，必要检查成功、实际要求的 approval 已取得、无未解决 review thread，且 Owner 明确授权后才可合并。限流、跳过、未运行或未确认均阻塞合并。
 - 合并 dev → main 使用 merge commit，保留分支历史；不删除 dev。
