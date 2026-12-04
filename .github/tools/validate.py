@@ -116,8 +116,10 @@ def syntax(p):
     kind = interpreter(p)
     if kind == "python":
         compile(p.read_bytes(), str(p), "exec")
-    elif kind in {"sh", "bash"}:
-        subprocess.run([kind, "-n", str(p)], check=True)
+    elif kind == "sh":
+        subprocess.run(["sh", "-n", str(p)], check=True)
+    elif kind == "bash":
+        subprocess.run(["bash", "-n", str(p)], check=True)
 
 
 def orphan_document(p):
