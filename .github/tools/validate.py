@@ -59,7 +59,7 @@ def validate_doc(p, doc):
         raise ValueError("expected YAML front matter and nonempty Markdown body")
     d = yaml.load(match[1], Loader=UniqueLoader)
     if not isinstance(d, dict) or set(d) != KEYS:
-        raise ValueError("front matter keys must exactly match v1 contract")
+        raise ValueError("front matter keys must exactly match schema version 1")
     rules = {
         "schema_version": type(d["schema_version"]) is int and d["schema_version"] == 1,
         "script": d["script"] == p.name,
@@ -118,7 +118,7 @@ def main():
     scripts = [p for p in paths if is_script(p)]
     expected = {}
     for p in scripts:
-        doc = p.with_name(p.stem + "-storytell.md")
+        doc = p.with_name(p.stem + ".md")
         if doc in expected:
             errors.append(f"{doc.relative_to(ROOT)}: ambiguous script stem")
         expected[doc] = p
@@ -128,8 +128,8 @@ def main():
         except (OSError, ValueError, SyntaxError, TypeError, yaml.YAMLError, subprocess.CalledProcessError) as exc:
             errors.append(f"{p.relative_to(ROOT)}: {exc}")
     for p in paths:
-        if p.name.endswith("-storytell.md") and p not in expected:
-            errors.append(f"{p.relative_to(ROOT)}: orphan storytell document")
+        if p.suffix == ".md" and p not in expected and re.search(r"^---\r?\n(?:(?!^---\s*$).)*?^script\s*:", p.read_text(encoding="utf-8"), re.M | re.S):
+            errors.append(f"{p.relative_to(ROOT)}: orphan script documentation")
     if not scripts:
         errors.append("no scripts found")
     for error in errors:

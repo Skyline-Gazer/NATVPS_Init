@@ -8,7 +8,7 @@ platforms:
 entrypoint: "sh init.sh"
 arguments:
   - {name: "install (default)", description: "全新安装；要求终端及确认", interactive: true}
-  - {name: "probe", description: "安装必要 APK 依赖并探测网络和 TLS", interactive: false}
+  - {name: "probe", description: "安装必要 APK 依赖并探测网络和 TLS；不提示输入，但要求 TTY", interactive: false}
   - {name: "network", description: "启用双栈并维护节点链接；要求确认", interactive: true}
   - {name: "reconfigure", description: "修改 SNI；要求确认", interactive: true}
   - {name: "update", description: "更新 Xray 二进制；要求确认", interactive: true}

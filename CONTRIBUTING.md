@@ -1,8 +1,8 @@
 # Contributing
 
-- 先查看索引，避免重复脚本。脚本、配套 storytell、索引和测试证据应在同一个 PR 内更新。
-- 从 main 创建 topic branch；使用小粒度提交。所有变化（包括纯文档和 CI）走 PR，不能直接 push main。
-- 提交前执行 `python3 .github/tools/validate.py`（需要 PyYAML 6.0.2）及适用的语法、静态或隔离测试。
-- Review 必须核对源码与参数、静默/交互能力、依赖、权限、副作用、真实测试记录；不得仅凭 CI 通过认定实机已验证。
-- 修复审核反馈并重新审核；Owner 明确批准后才可合并。CI 与审核不可跳过。
-- 仓库管理员按 [Ruleset 配置](docs/RULESET.md) 启用保护。独立审批者不可与 PR 作者相同；自动评论不一定是有效 GitHub Approval。
+- dev 是开发分支。所有改动先提交到 dev；隔离工作可从 dev 创建短期分支，再合入 dev。
+- main 仅接受同仓库 dev → main PR。禁止直接推送 main、绕过审核、自动合并或强推。使用 merge commit 保留长期分支的共同历史，不删除 dev。
+- 每个脚本需配套同目录的 `<stem>.md`；更新索引和实际验证证据。遵循 [文档规范](docs/CONVENTIONS.md) 和 [AGENTS.md](AGENTS.md) 的术语、写作约束。
+- 运行 `python3 .github/tools/validate.py`（PyYAML 6.0.2）和适用的语法、静态或隔离测试。
+- 发布 PR 必须通过 script-docs、release-source 和 CodeRabbit 检查；CodeRabbit 必须对最新提交实际提交批准。修复有效反馈并等待重新审核，不得用跳过、限流、无条件批准或手动关闭未确认的问题代替审核。
+- Owner 明确授权后才能合并。详见 [Ruleset 配置](docs/RULESET.md)。

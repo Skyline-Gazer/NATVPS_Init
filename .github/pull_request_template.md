@@ -1,17 +1,16 @@
-## Summary
+## Changes
 
-## Scripts and documentation
+## Script documentation
 
-- [ ] Each script has a matching -storytell.md with complete front matter and usage.
-- [ ] Parameters, interaction/TTY, silent mode, dependencies, privileges and effects match the source.
-- [ ] Script index is updated if needed.
-- [ ] No credentials or real sensitive output.
+- [ ] Each script has a matching Markdown document with complete YAML front matter.
+- [ ] Parameters, interaction, terminal requirements, silent mode, dependencies, privileges and effects match the source.
+- [ ] Index and test evidence updated where needed.
+- [ ] Terminology is standard and wording is precise, clear and concise.
 
-## Verification
+## Tests
 
-List checks, tested environments/versions and limitations. Do not claim unperformed tests.
+List commands, results, tested versions and limitations. Do not claim unperformed tests.
 
 ## Review
 
-- [ ] Review feedback addressed; required checks passed.
-- [ ] Owner approval required before merge.
+For release PRs: base main, head dev (same repository); CI and CodeRabbit approval on latest commit required. Resolve valid findings before requesting re-review. No merge before Owner authorization.

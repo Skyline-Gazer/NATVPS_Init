@@ -1,12 +1,12 @@
-# Script documentation contract v1
+# Script documentation
 
 ## Layout
 
-脚本存放于 scripts/<category>/，多文件脚本可再建独立目录。仓库校验工具放在 .github/tools/。不预建空分类。CI 扫描 Git 已跟踪文件；禁止脚本绕过规定目录，禁止符号链接。每个脚本都必须拥有同目录 `<stem>-storytell.md`，例如 a.sh → a-storytell.md、a.py → a-storytell.md；同目录不得有相同 stem 的脚本。扩展名无关的 shebang 脚本也须配对。新语言或扩展名应同步扩展校验器。
+脚本存放于 scripts/<category>/，多文件脚本可再建独立目录。仓库校验工具放在 .github/tools/。不预建空分类。CI 扫描 Git 已跟踪文件；禁止脚本绕过规定目录，禁止符号链接。每个脚本都必须拥有同目录 `<stem>.md`，例如 a.sh → a.md、a.py → a.md；同目录不得有相同 stem 的脚本。扩展名无关的 shebang 脚本也须配对。新语言或扩展名应同步扩展校验器。
 
 ## Required YAML front matter
 
-使用 [模板](../templates/SCRIPT-storytell.md)。顶层字段必须完整，不允许以 null、空字符串或 TBD 代替。无参数/依赖/副作用时使用 []；未验证的版本使用 unverified。使用普通 UTF-8 Markdown。字段定义：
+使用 [模板](../templates/SCRIPT.md)。顶层字段必须完整，不允许以 null、空字符串或 TBD 代替。无参数/依赖/副作用时使用 []；未验证的版本使用 unverified。使用普通 UTF-8 Markdown。字段定义：
 
 | Field | Type / meaning |
 | --- | --- |
@@ -33,4 +33,4 @@ Explain purpose, complete usage and defaults, interaction/TTY/quiet behavior, de
 
 ## Enforcement
 
-CI checks script/document pairing (including orphan docs), YAML fields/types/enums, and shell/Python syntax; review checks semantic accuracy and evidence. Update the index and companion in the same PR if behavior changes. No direct main pushes. CI cannot establish semantic correctness or actual runtime compatibility.
+CI checks script/document pairing (including orphan documents that contain script metadata), YAML fields/types/enums, and shell/Python syntax; review checks semantic accuracy and evidence. Update the index and companion in the same PR if behavior changes. Changes go to dev first; main accepts only reviewed dev → main PRs. CI cannot establish semantic correctness or actual runtime compatibility.
