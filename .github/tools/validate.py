@@ -99,12 +99,22 @@ def syntax(p):
 def main():
     paths = []
     errors = []
-    for folder in (ROOT / "scripts", ROOT / ".github/tools"):
-        for p in sorted(folder.rglob("*")):
-            if p.is_symlink():
-                errors.append(f"{p.relative_to(ROOT)}: symlinks are not allowed")
-            elif p.is_file():
-                paths.append(p)
+    tracked = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z"])
+    for name in tracked.decode("utf-8").split("\0"):
+        if not name:
+            continue
+        p = ROOT / name
+        if p.is_symlink():
+            errors.append(f"{name}: symlinks are not allowed")
+            continue
+        if not p.is_file():
+            errors.append(f"{name}: tracked file missing or unsupported")
+            continue
+        allowed = p.is_relative_to(ROOT / "scripts") or p.is_relative_to(ROOT / ".github/tools")
+        if allowed:
+            paths.append(p)
+        elif is_script(p):
+            errors.append(f"{name}: scripts must live under scripts/ or .github/tools/")
     scripts = [p for p in paths if is_script(p)]
     expected = {}
     for p in scripts:

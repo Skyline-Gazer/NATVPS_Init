@@ -2,7 +2,7 @@
 
 ## Layout
 
-脚本存放于 scripts/<category>/，多文件脚本可再建独立目录。仓库校验工具放在 .github/tools/。不预建空分类。每个脚本都必须拥有同目录 `<stem>-storytell.md`，例如 a.sh → a-storytell.md、a.py → a-storytell.md；同目录不得有相同 stem 的脚本。扩展名无关的 shebang 脚本也须配对。新语言或扩展名应同步扩展校验器。
+脚本存放于 scripts/<category>/，多文件脚本可再建独立目录。仓库校验工具放在 .github/tools/。不预建空分类。CI 扫描 Git 已跟踪文件；禁止脚本绕过规定目录，禁止符号链接。每个脚本都必须拥有同目录 `<stem>-storytell.md`，例如 a.sh → a-storytell.md、a.py → a-storytell.md；同目录不得有相同 stem 的脚本。扩展名无关的 shebang 脚本也须配对。新语言或扩展名应同步扩展校验器。
 
 ## Required YAML front matter
 
