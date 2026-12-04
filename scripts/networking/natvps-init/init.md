@@ -268,3 +268,5 @@ Egress-aware dual-stack and maintenance implementation: actual Alpine/OpenRC ins
 ## Automated compatibility tests
 
 The declared matrix targets actual Alpine VMs. See [test_init.md](tests/test_init.md) for scope and exclusions. These are test targets, not verified compatibility claims until CI succeeds. Actual provider NAT and public IPv6 ingress require external verification.
+
+The compatibility test uses a TLS-verified public HTTPS target for positive proxy assertions and a local HTTP fixture for negative private-destination assertions. Xray's default private-IP protection is preserved; localhost access via VLESS is not a supported behavior for the tested versions. See [test documentation](tests/test_init.md).

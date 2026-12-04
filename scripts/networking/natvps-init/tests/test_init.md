@@ -25,4 +25,10 @@ validation:
 
 # NAT VPS installation and update E2E test
 
-Run only in a clean, disposable VM as root. No arguments or silent mode. Invokes actual interactive installer, verifies service/config/permissions, verifies the local HTTP fixture is ready, makes a real local proxy request, upgrades Xray, verifies credentials and proxy, rejects reinstall. External TLS probes and release downloads require network. Does not test provider NAT, real public IPv6 ingress, SNI reconfiguration, self-update or fault-injection rollback; those are not verified. No secrets printed.
+Run only in a clean, disposable VM as root. No arguments or silent mode. Invokes actual interactive installer, verifies service/config/permissions, verifies the local HTTP fixture is ready, makes a real TLS-verified public HTTPS request through the SOCKS/VLESS/REALITY path and checks that the directly reachable loopback fixture is not exposed through the proxy, upgrades Xray, verifies credentials, public proxy and private-destination blocking, rejects reinstall. External TLS probes and release downloads require network. Does not test provider NAT, real public IPv6 ingress, SNI reconfiguration, self-update or fault-injection rollback; those are not verified. No secrets printed.
+
+## Proxy test target
+
+Xray v26.7.11 defaults to blocking private/reserved IP destinations for VLESS inbound traffic. The prior test incorrectly expected proxy access to 127.0.0.1. The public target is https://example.com/ (direct connectivity and expected content checked before the proxy test); the local HTTP fixture is retained for a negative test. No production security settings are changed. External HTTPS availability and certificate validation are dependencies. Failure to reach the public fixture fails the test, not a skip. Private-block behavior is checked between successful public probes; this does not establish the exact internal reason for every failed private request. Client diagnostics use fixed error categories only.
+
+Source: https://github.com/XTLS/Xray-core/blob/v26.7.11/proxy/freedom/freedom.go and https://xtls.github.io/en/config/outbounds/freedom.html.
