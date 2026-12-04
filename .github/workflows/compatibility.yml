@@ -35,6 +35,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run E2E
+        shell: bash
         env:
           SCRIPT: ${{ matrix.script }}
           TEST: ${{ matrix.test }}
@@ -45,7 +46,8 @@ jobs:
           IMAGE: ${{ matrix.image }}
           SECONDS_LIMIT: ${{ matrix.timeout }}
         run: |
-          bash .github/tools/run_compatibility.sh | tee compatibility.log
+          set -o pipefail
+          bash .github/tools/run_compatibility.sh 2>&1 | tee compatibility.log
           printf 'PASS: %s %s %s %s (%s)\n' "$OS" "$VERSION" "$ARCH" "$PROVIDER" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
