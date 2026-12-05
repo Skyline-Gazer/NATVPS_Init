@@ -9,6 +9,14 @@
 - 参数、终端要求、交互、静默模式、依赖及版本、权限、副作用、测试记录必须与源码和证据一致。未知值标记为 unverified，不得虚构结果。
 - 使用隔离环境测试；未经授权，不得在真实环境安装、更新、删除、重启服务或访问凭据。
 
+## Validation environment (CI-only)
+
+- 所有测试、兼容性验证、功能验证和回归测试只能在 GitHub Actions 的 GitHub-hosted runner、其 Container 或 QEMU VM 中执行。不得在本机、开发服务器、远程开发环境或个人设备上安装测试依赖、配置 Container/VM、执行产品脚本或运行测试。
+- 本地只允许阅读源码和文档、编辑文件、查看 diff/status/log、使用 git 与 `gh`、阅读 CI 日志和 artifact，以及不执行代码的静态推理。
+- 静态推理不能替代测试证据。所有结果必须来自 GitHub Actions 的 run/job log 和 artifact，并记录 run URL、job URL、PR head SHA、实际 checkout SHA 和 base SHA。
+- 跳过、取消、超时、未运行或排队中的测试不得标记为 PASS。不得用本地成功结果覆盖 CI 失败。
+- 详细限制见 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [docs/CONVENTIONS.md](docs/CONVENTIONS.md)。
+
 ## Terminology and writing
 
 以下要求适用于代码注释、文档、文件名、Issue、PR、commit message、review 回复和 Agent 报告：
@@ -25,9 +33,11 @@
 - 发布 PR 必须通过 CI 及所有已启用的 code review bot（至少 CodeRabbit、Sourcery；已启用 Devin Review 时也包括它）审核。逐条读取所有 PR review comments（含行内评论和总结），确认问题、修复有效问题、添加适用的回归测试，在 dev 提交修复并回复对应证据，再请求原 reviewer 复审最新提交。不得仅凭 status success 推断问题已解决。
 - 所有有效问题必须修复并经原 reviewer 复审确认；误报必须提供可复现证据并经 reviewer 确认。不能自行标记未经确认的问题为已解决、关闭评论、降低门槛或要求 bot 无条件批准。所有 reviewer 完成最新提交审核，必要检查成功、实际要求的 approval 已取得、无未解决 review thread，且 Owner 明确授权后才可合并。限流、跳过、未运行或未确认均阻塞合并。
 - 合并 dev → main 使用 merge commit，保留分支历史；不删除 dev。
+- 工作流和必需检查由 PR 自身的提交定义，PR 可以修改它们；required check 成功不等于要求不可绕过。不要声称由 PR 控制的 workflow 能独立证明发布来源或测试要求。具体信任边界、无法自动强制执行的约束及当前 Owner Decision 见 [docs/RULESET.md](docs/RULESET.md)。
 
 ## Compatibility testing
 
 - Every production script declares required E2E environments in its Markdown YAML front matter and supplies a real test. CI runs every matrix combination on disposable GitHub-hosted runners, containers or VMs; unsupported/bare-metal targets fail until an approved safe backend exists.
 - A syntax check, mock, or --help is not E2E. Test actual behavior, verify outputs and system state, test failure/recovery when applicable, and state exclusions precisely. Never claim support until the exact commit and environment pass.
-- Never bypass failures, skip required tests, shrink the matrix to hide a failure, fabricate results or use secrets/personal infrastructure. Test code and metadata changes require review. All matrix jobs must pass compatibility-tests before merge.
+- Never bypass failures, skip required tests, shrink the matrix to hide a failure, fabricate results or use secrets/personal infrastructure. Test code and metadata changes require review. For release PRs into `main`, all matrix jobs and `infrastructure-tests` must pass `compatibility-tests` before merge. Short-lived PRs targeting `dev` do not run the compatibility matrix and are not release gates.
+- Test evidence must distinguish PR head SHA, base SHA and the tested merge commit. Record the actual OS version, architecture, provider, entrypoint and dependency versions.

@@ -93,7 +93,7 @@ detect_network() {
     fi
 }
 probe_tls_family() {
-    tls_output=$(timeout 8 openssl s_client "-$2" -connect "$1:443" -servername "$1" \
+    tls_output=$(timeout -k 3 8 openssl s_client "-$2" -connect "$1:443" -servername "$1" \
         -verify_hostname "$1" -verify_return_error -tls1_3 -alpn h2 </dev/null 2>&1) || return 1
     printf '%s\n' "$tls_output" | grep -q 'ALPN protocol: h2' &&
         printf '%s\n' "$tls_output" | grep -q 'Verify return code: 0 (ok)'

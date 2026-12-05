@@ -267,6 +267,6 @@ Egress-aware dual-stack and maintenance implementation: actual Alpine/OpenRC ins
 
 ## Automated compatibility tests
 
-The declared matrix targets actual Alpine VMs. See [test_init.md](tests/test_init.md) for scope and exclusions. These are test targets, not verified compatibility claims until CI succeeds. Actual provider NAT and public IPv6 ingress require external verification.
+The declared matrix targets actual Alpine VMs. See [test_init.md](tests/test_init.md) for scope and exclusions. These are target versions, not verified compatibility claims until CI succeeds. The Alpine VM E2E does not validate a real public NAT VPS, provider port mapping or public IPv6 ingress; those require external verification.
 
-The compatibility test uses a TLS-verified public HTTPS target for positive proxy assertions and a local HTTP fixture for negative private-destination assertions. Xray's default private-IP protection is preserved; localhost access via VLESS is not a supported behavior for the tested versions. See [test documentation](tests/test_init.md).
+The compatibility test uses a TLS-verified public HTTPS target for positive proxy assertions and a local HTTP fixture for negative private-destination assertions. Xray's default private-IP protection is preserved; localhost access via VLESS is not supported for the target versions. A controlled endpoint inside CI is not reachable through the installed Freedom outbound without weakening that protection, and GitHub-hosted runners have no public ingress; the test therefore uses the IANA reserved `https://example.com/` endpoint, classifies direct-endpoint failures as external dependency failures, and fails closed. See [test documentation](tests/test_init.md).

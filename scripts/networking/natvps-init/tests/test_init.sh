@@ -70,14 +70,20 @@ while :; do
     sleep 1
 done
 # Public HTTPS target: Xray Freedom deliberately blocks private/loopback
-# destinations for VLESS inbound traffic. Never weaken the installed config.
+# destinations for VLESS inbound traffic, and GitHub-hosted runners have no
+# public ingress, so no controlled endpoint inside CI is reachable through the
+# installed outbound. example.com is the IANA reserved documentation endpoint;
+# failures are reported separately from proxy failures and still fail the test.
 public_url=https://example.com/
 echo "SCRIPTSBOX_STAGE=verify-public-fixture"
 if ! curl -fsS --retry 2 --max-time 15 --noproxy '*' "$public_url" > "$tmp/public.html" 2>"$tmp/direct.err"; then
-    echo "SCRIPTSBOX_PUBLIC_FIXTURE=UNREACHABLE"
+    echo "SCRIPTSBOX_EXTERNAL_DEPENDENCY=DIRECT_HTTPS_UNREACHABLE"
     exit 1
 fi
-grep -q 'Example Domain' "$tmp/public.html" || { echo "SCRIPTSBOX_PUBLIC_FIXTURE=UNEXPECTED_RESPONSE"; exit 1; }
+if ! grep -q 'Example Domain' "$tmp/public.html"; then
+    echo "SCRIPTSBOX_EXTERNAL_DEPENDENCY=UNEXPECTED_RESPONSE"
+    exit 1
+fi
 link=$(head -n 1 /root/xray-client.txt)
 password=$(printf '%s\n' "$link" | sed -n 's/.*&pbk=\([^&]*\)&.*/\1/p')
 test -n "$password"

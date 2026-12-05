@@ -8,4 +8,4 @@
 
 Validator regression tests: [test_validate.py](../.github/tools/test_validate.py) · [test_validate.md](../.github/tools/test_validate.md).
 
-Compatibility tooling: [matrix generator](../.github/tools/generate_matrix.md) · [test runner](../.github/tools/run_compatibility.md) · [NAT VPS E2E](../scripts/networking/natvps-init/tests/test_init.md).
+Compatibility tooling: [matrix generator](../.github/tools/generate_matrix.md) · [matrix generator tests](../.github/tools/test_generate_matrix.md) · [test runner](../.github/tools/run_compatibility.md) · [provider regression tests](../.github/tools/test_providers.md) · [fixture](../.github/tools/tests/fixture.md) · [NAT VPS E2E](../scripts/networking/natvps-init/tests/test_init.md).

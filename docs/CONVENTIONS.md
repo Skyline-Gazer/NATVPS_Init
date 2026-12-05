@@ -29,7 +29,7 @@ validation.status: unverified / static / runtime / e2e. tested_versions is a lis
 
 ## Required body
 
-Explain purpose, complete usage and defaults, interaction/TTY/quiet behavior, dependency installation, privileges, effects (including network and secret exposure), verification and limitations. Use examples with placeholders, never real credentials. Document recovery/rollback where applicable. YAML is a concise index, not a replacement for the body.
+Explain purpose, complete usage and defaults, interaction/TTY/quiet behavior, dependency installation, privileges, effects (including network and secret exposure), verification and limitations. Use examples with placeholders, never real credentials. Document recovery/rollback where applicable. YAML is a concise index, not a replacement for the body. Tool scripts under .github/tools/ follow the same contract but describe CI setup and verification instead of end-user installation.
 
 ## Enforcement
 
@@ -37,8 +37,22 @@ CI checks script/document pairing (including orphan documents that contain scrip
 
 ## Compatibility testing
 
-Production scripts under scripts/ require testing.required: true, testing.type: e2e and nonempty testing.test_matrix. Each group specifies os, versions (strings), architectures, environment.type/provider, entrypoint (tracked tests/*.sh relative to the script directory), and timeout_seconds (10–1200). The versions and architectures form a Cartesian product. Test helpers under tests/ and CI tools under .github/tools/ require documentation and appropriate tests but not recursive E2E matrices. The checked-in allowlist supports Docker (Alpine, Ubuntu, Debian), GitHub-hosted Ubuntu VM, and QEMU Alpine OpenRC VM. Unknown environments, including bare-metal, fail rather than skip. Expand the reviewed allowlist for additional environments. Never point public PRs at personal infrastructure.
+Production scripts under scripts/ require testing.required: true, testing.type: e2e and nonempty testing.test_matrix. Each group specifies os, versions (strings), architectures, environment.type/provider, entrypoint (tracked tests/*.sh relative to the script directory), and timeout_seconds (10–1200). The versions and architectures form a Cartesian product. Test helpers under tests/ and CI tools under .github/tools/ require documentation and appropriate tests but not recursive E2E matrices. The checked-in allowlist supports Docker (Alpine, Ubuntu, Debian), GitHub-hosted Ubuntu VM, and QEMU Alpine OpenRC VM. Unknown environments, including bare-metal, fail rather than skip. Expand the reviewed allowlist for additional environments.
 
-Run all declared combinations on release PRs; no continue-on-error. Required check: compatibility-tests. Test targets are not confirmed supported until successful CI for the reviewed commit. Record workflow run, OS and architecture, actual dependency versions, commands, scope and exclusions. E2E must invoke the script and assert outcomes, not just syntax or --help. Do not shrink the matrix to hide failures. No secrets or production systems.
+Run all declared combinations and `infrastructure-tests` on release PRs into main; no continue-on-error. Required check: compatibility-tests. Short-lived PRs targeting dev do not run the matrix and are not release gates. Test targets are not confirmed supported until successful CI for the reviewed commit. Record workflow run, OS and architecture, actual dependency versions, commands, scope and exclusions. E2E must invoke the script and assert outcomes, not just syntax or --help. Do not shrink the matrix to hide failures. No secrets or production systems.
+
+### CI-only execution
+
+All tests run on GitHub-hosted runners, their Containers or QEMU VMs. Do not provision local test environments, install test dependencies locally, run `act`, or substitute local results for CI evidence. Static source reasoning is analysis input only. Skipped, cancelled, timed-out and queued jobs are not passes.
+
+Each evidence record distinguishes PR head SHA, base SHA and the tested merge commit (pull_request workflows may test a synthetic merge commit) and includes the workflow run ID/attempt/URL, job ID/URL, actual OS version, architecture, provider, entrypoint and test result. Failures caused by external endpoints must be classified separately from product failures but still fail closed.
+
+### Timeouts and cleanup
+
+Every provider uses `timeout -k` with a bounded kill-after interval; a process that ignores SIGTERM cannot outlive the declared limit. Docker containers are tracked by cidfile and run label and removed by an `EXIT` trap, because killing the Docker client does not stop the container. QEMU disks, seeds and serial logs are removed after sanitized diagnostics are printed. QEMU failure output is limited to fixed `SCRIPTSBOX_*` markers; serial consoles, configuration, credentials and UUIDs are not uploaded.
+
+### Controlled HTTPS fixtures
+
+The positive proxy assertion needs a TLS-verified public destination. The installed Xray Freedom outbound blocks private and loopback destinations, and GitHub-hosted runners have no public ingress, so a controlled endpoint created inside CI is not reachable through the installed outbound. The test uses the IANA reserved `https://example.com/` endpoint, classifies direct-endpoint failures as external dependency failures, and fails closed. A truly controlled endpoint requires an approved external service or an explicitly reviewed change to the security policy; neither is currently authorized. Do not describe the Alpine VM E2E as verification of a real public NAT VPS or provider port mapping.
 
 Architecture reference: https://e2e.com/blog/write-a-test-once-run-it-anywhere and https://e2e.com/blog/test-your-macos-app-with-e2e. Adopt separation of targets, environment provisioning, actual actions, deterministic assertions and reports; no dependency on e2e.com's GUI engine for CLI tests. For future native macOS GUI tests, evaluate @e2e-dev/desktop (experimental, permissions and exact version pin required); do not claim it works on GitHub-hosted macOS until verified.
