@@ -2,6 +2,7 @@
 # Run one validated matrix row in a disposable environment.
 set -euo pipefail
 umask 077
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/qemu_diagnostics.sh"
 : "$TEST" "$SCRIPT" "$OS" "$VERSION" "$ARCH" "$PROVIDER" "$SECONDS_LIMIT"
 case "$ARCH" in amd64) expected_arch=x86_64;; arm64) expected_arch=aarch64;; *) exit 2;; esac
 test "$(uname -m)" = "$expected_arch"
@@ -152,16 +153,7 @@ PY
     echo "SCRIPTSBOX_QEMU_ELAPSED=$qemu_elapsed"
     if [ "$qemu_elapsed" -ge "$budget" ]; then echo "SCRIPTSBOX_QEMU_BUDGET=OK"; else echo "SCRIPTSBOX_QEMU_BUDGET=SHORT"; fi
     tr -d '\r' < "$tmp/serial.log" > "$tmp/result.log"
-    pass_markers=$(grep -xc 'SCRIPTSBOX_TEST_RESULT=PASS' "$tmp/result.log" || true)
-    fail_markers=$(grep -xc 'SCRIPTSBOX_TEST_RESULT=FAIL' "$tmp/result.log" || true)
-    if [ "$qemu_status" -ne 0 ] || [ "$pass_markers" != 1 ] || [ "$fail_markers" != 0 ]; then
-      echo "SCRIPTSBOX_DIAG=QEMU_EXIT=$qemu_status PASS_MARKERS=$pass_markers FAIL_MARKERS=$fail_markers"
-      # Print only fixed SCRIPTSBOX markers: no serial console, configuration,
-      # credentials or UUIDs reach the uploaded workflow log.
-      grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$' "$tmp/result.log" | tail -n 200 || :
-      exit 1
-    fi
-    grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$' "$tmp/result.log" || true
+    qemu_validate_result "$tmp/result.log" "$qemu_status" "$VERSION" "$expected_arch"
     ;;
   *) echo "Unsupported provider" >&2; exit 2 ;;
 esac

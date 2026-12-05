@@ -68,6 +68,19 @@ Settings → General → Default branch: dev。GitHub 默认 PR base 因此可�
 - A retargeted PR is not revalidated. Do not rely on pending checks as a barrier; if one is retargeted despite this procedure, close and reopen it or push a new commit, then verify the required checks ran on a commit produced or tested for the `main` base before merging.
 - Subscribing to `edited` and skipping jobs when the base did not change was rejected: a skipped required check reports success and can hide a real failure.
 
+## Owner Decisions (authorized 2026-12-05)
+
+The Owner authorized the following decisions for PR #2:
+
+- **OD-01 — workflow integrity limitation accepted.** A PR-editable workflow cannot independently enforce its own integrity. Workflow and CI governance changes require explicit Owner review.
+- **OD-02 — CodeRabbit approval retained; Owner merge authorization retained.** A bot approval is not human Owner authorization. No additional account, machine identity or paid service is introduced.
+- **OD-03 — existing repository rulesets preserved.** No self-controlled workflow is introduced or represented as an independent review gate.
+- **OD-04 — external HTTPS endpoint accepted with fail-closed behavior.** The `example.com` dependency remains; a controlled HTTPS fixture is tracked separately in [#3](https://github.com/Skyline-Gazer/ScriptsBox/issues/3).
+- **OD-05 — targeted Thread #23 remediation authorized.** The diagnostic sanitizer, exit-status propagation and regression tests are in scope.
+- **OD-06 — merge remains locked pending final Owner authorization.**
+
+These decisions disposition the earlier requests: S-01 is accepted under OD-01, S-02 under OD-02, S-03 under OD-03, and S-04 under OD-04. They do not turn an accepted limitation into a fix.
+
 ## Owner Decision requested
 
 These items require repository settings, plan features, credentials, or an external service; the coding agent is not authorized to change them.

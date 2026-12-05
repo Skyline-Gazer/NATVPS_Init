@@ -47,6 +47,8 @@ Runs only in GitHub Actions (`CI=true`) on the amd64 `ubuntu-24.04` runner. The 
 
 ## Dependencies and CI setup
 
+The job first runs `.github/tools/tests/test_qemu_diagnostics.sh`, which uses synthetic serial logs only. It covers exact marker allowlisting, unknown marker names, known names with invalid or sensitive-looking values, marker injection on both success and failure, original nonzero QEMU status propagation, and missing, duplicate and FAIL result markers. The real QEMU cases below cover boot, marker absence, host watchdog, guest timeout and process cleanup.
+
 The workflow uses `actions/checkout` with `persist-credentials: false`. `run_compatibility.sh` installs QEMU and `cloud-image-utils` with `sudo apt-get`; the runner image already provides Docker, Bash, Git and curl. No test dependency is installed locally or persisted outside the disposable runner.
 
 ## Timeouts and cleanup

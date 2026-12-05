@@ -10,21 +10,32 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 failures=0
 
+# Fixed-marker sanitization and exit-status regression tests.
+bash .github/tools/tests/test_qemu_diagnostics.sh
+
 pass() { printf 'INFRA_PASS: %s\n' "$1"; }
 fail() { printf 'INFRA_FAIL: %s\n' "$1"; failures=$((failures + 1)); }
 
 run_case() {
-  local name=$1 start
+  local name=$1 start case_tmp
   shift
   start=$(date +%s)
+  case_tmp="$tmp/case-$name"
+  mkdir -p "$case_tmp"
   set +e
-  env SCRIPT=scripts/networking/natvps-init/init.sh TEST="$fixture" "$@" \
+  TMPDIR="$case_tmp" env SCRIPT=scripts/networking/natvps-init/init.sh TEST="$fixture" "$@" \
     bash .github/tools/run_compatibility.sh >"$tmp/$name.log" 2>&1
   status=$?
   set -e
   elapsed=$(( $(date +%s) - start ))
   printf 'INFRA_CASE: %s exit=%s seconds=%s\n' "$name" "$status" "$elapsed"
   sed -n '1,120p' "$tmp/$name.log"
+  if [ -n "$(find "$case_tmp" -mindepth 1 -print -quit)" ]; then
+    fail "$name left temporary files"
+  else
+    pass "$name cleaned temporary files"
+  fi
+  rm -rf -- "$case_tmp"
 }
 
 assert_zero() { [ "$status" -eq 0 ] && pass "$1 exit 0" || fail "$1 expected exit 0, got $status"; }
