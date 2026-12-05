@@ -51,7 +51,7 @@ Settings → General → Default branch: dev。GitHub 默认 PR base 因此可�
 
 - Repo: PR before merge into main, one approval, no force push, no deletion, conversation resolution, strict required checks from the expected apps.
 - PR workflows: documentation/syntax validation, the four Alpine QEMU E2E rows, provider infrastructure tests, matrix generation and fail-closed aggregation.
-- Bot checks: CodeRabbit, Sourcery and Devin Review must report success on the latest SHA. Bot status does not prove that every finding is resolved or approved.
+- Bot checks: CodeRabbit, Sourcery and Devin Review are required on the latest SHA. The ruleset accepts `success`, `neutral` and `skipped` conclusions, so a passing conclusion does not prove that every finding is resolved or approved.
 
 ## What is not independently enforced
 

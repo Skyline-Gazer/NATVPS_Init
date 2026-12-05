@@ -44,6 +44,7 @@ All variables are required unless a default is stated. `IMAGE` is required for D
 | `SCRIPTSBOX_RUN_ID` | Docker name/label suffix | process ID |
 | `QEMU_OVERHEAD` | Host watchdog allowance added to `SECONDS_LIMIT`, 30–900 | `420` |
 | `SCRIPTSBOX_FIXTURE_MODE` | `pass`, `fail`, `term`, `hang` or `kill-parent`; infrastructure tests only | `pass` |
+| `SCRIPTSBOX_GUEST_DELAY` | Seconds to delay the guest test start, 0–300; infrastructure tests only | `0` |
 
 Example (placeholders, CI only):
 

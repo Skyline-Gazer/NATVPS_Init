@@ -16,6 +16,10 @@ case "$qemu_overhead" in ''|*[!0-9]*) exit 2;; esac
 # Infrastructure regression tests select fixture behavior; the product matrix leaves this unset.
 fixture_mode=${SCRIPTSBOX_FIXTURE_MODE:-pass}
 case "$fixture_mode" in pass|fail|term|hang|kill-parent) ;; *) exit 2;; esac
+# Test-only delay before the guest starts the test, so the host watchdog can be exercised.
+guest_delay=${SCRIPTSBOX_GUEST_DELAY:-0}
+case "$guest_delay" in ''|*[!0-9]*) exit 2;; esac
+[ "$guest_delay" -le 300 ]
 echo "Test: $SCRIPT | $OS $VERSION | $ARCH | $PROVIDER | commit $(git rev-parse HEAD)"
 case "$PROVIDER" in
   docker)
@@ -85,20 +89,21 @@ case "$PROVIDER" in
     [[ "$digest" =~ ^[0-9a-fA-F]{128}$ ]]
     printf '%s  %s\n' "$digest" "$tmp/disk.qcow2" | sha512sum -c -
     git archive --format=tar.gz HEAD > "$tmp/repo.tar.gz"
-    python3 - "$tmp" "$TEST" "$VERSION" "$expected_arch" "$serial" "$SECONDS_LIMIT" "$fixture_mode" <<'PY'
+    python3 - "$tmp" "$TEST" "$VERSION" "$expected_arch" "$serial" "$SECONDS_LIMIT" "$fixture_mode" "$guest_delay" <<'PY'
 import base64
 import json
 import shlex
 import sys
 from pathlib import Path
 
-root, test, version, arch, serial, limit, mode = sys.argv[1:]
+root, test, version, arch, serial, limit, mode, delay = sys.argv[1:]
 root = Path(root)
 guest = """#!/bin/sh
 set -eu
 exec > /dev/%s 2>&1
 echo SCRIPTSBOX_GUEST_STARTED
 echo $$ > /run/scriptsbox-wrapper.pid
+sleep %s
 mkdir /repo
 tar -xzf /root/scriptsbox.tar.gz -C /repo
 cd /repo
@@ -112,7 +117,7 @@ else
     echo SCRIPTSBOX_TEST_RESULT=FAIL
 fi
 poweroff
-""" % (serial, shlex.quote(version), shlex.quote(arch), shlex.quote(mode), limit, shlex.quote(test))
+""" % (serial, shlex.quote(version), shlex.quote(arch), delay, shlex.quote(mode), limit, shlex.quote(test))
 data = {"write_files": [
     {"path": "/root/scriptsbox.tar.gz", "encoding": "b64", "permissions": "0600",
      "content": base64.b64encode((root / "repo.tar.gz").read_bytes()).decode()},
