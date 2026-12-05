@@ -133,6 +133,7 @@ PY
     cloud-localds "$tmp/seed.img" "$tmp/user-data" "$tmp/meta-data"
     qemu-img resize "$tmp/disk.qcow2" 8G
     budget=$((SECONDS_LIMIT + qemu_overhead))
+    qemu_start=$(date +%s)
     set +e
     if [ "$ARCH" = amd64 ]; then
       timeout -k 30 "$budget" qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 2 -m 2048 \
@@ -147,6 +148,9 @@ PY
     fi
     qemu_status=$?
     set -e
+    qemu_elapsed=$(( $(date +%s) - qemu_start ))
+    echo "SCRIPTSBOX_QEMU_ELAPSED=$qemu_elapsed"
+    if [ "$qemu_elapsed" -ge "$budget" ]; then echo "SCRIPTSBOX_QEMU_BUDGET=OK"; else echo "SCRIPTSBOX_QEMU_BUDGET=SHORT"; fi
     tr -d '\r' < "$tmp/serial.log" > "$tmp/result.log"
     pass_markers=$(grep -xc 'SCRIPTSBOX_TEST_RESULT=PASS' "$tmp/result.log" || true)
     fail_markers=$(grep -xc 'SCRIPTSBOX_TEST_RESULT=FAIL' "$tmp/result.log" || true)

@@ -41,7 +41,7 @@ Runs only in GitHub Actions (`CI=true`) on the amd64 `ubuntu-24.04` runner. The 
 | qemu | pass | Exit 0; one `SCRIPTSBOX_TEST_RESULT=PASS` marker |
 | qemu | test failure | Nonzero; `FAIL_MARKERS=1` |
 | qemu | missing marker (wrapper killed) | Nonzero; `PASS_MARKERS=0` and QEMU diagnostics |
-| qemu | host watchdog timeout | Nonzero; `SCRIPTSBOX_STAGE=delay`, `QEMU_EXIT=124` or `137`, elapsed at least the 240-second budget |
+| qemu | host watchdog timeout | Nonzero; `SCRIPTSBOX_STAGE=delay`, `QEMU_EXIT=124` or `137`, `SCRIPTSBOX_QEMU_BUDGET=OK` for the 250-second watchdog interval |
 | qemu | guest test timeout | Nonzero; `SCRIPTSBOX_STAGE=test`, `QEMU_EXIT=0`, `FAIL_MARKERS=1` |
 | any | unsupported provider, architecture, timeout | Exit 2 |
 
