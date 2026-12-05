@@ -76,11 +76,11 @@ run_case qemu-missing-marker PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 S
 assert_nonzero qemu-missing-marker
 assert_contains qemu-missing-marker 'PASS_MARKERS=0 FAIL_MARKERS=0'
 assert_contains qemu-missing-marker 'SCRIPTSBOX_DIAG=QEMU_EXIT='
-run_case qemu-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=10 QEMU_OVERHEAD=90 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=180
+run_case qemu-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=10 QEMU_OVERHEAD=240 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=300
 assert_nonzero qemu-timeout
 assert_host_timeout qemu-timeout
 assert_contains qemu-timeout 'SCRIPTSBOX_STAGE=delay'
-assert_min_elapsed qemu-timeout 90
+assert_min_elapsed qemu-timeout 240
 run_case qemu-guest-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=5 QEMU_OVERHEAD=420 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=0
 assert_nonzero qemu-guest-timeout
 assert_contains qemu-guest-timeout 'QEMU_EXIT=0 PASS_MARKERS=0 FAIL_MARKERS=1'
