@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,7 +39,10 @@ class ValidatorTests(unittest.TestCase):
             self.file(root / "scripts" / "test", "a.sh", "echo ok\n")
             self.file(root / "scripts" / "test", "a.md", "doc\n")
             with patch.object(validate, "ROOT", root), patch.object(validate.subprocess, "check_output", return_value=b"scripts/test/a.sh\0"), patch.object(validate, "validate_doc") as check:
-                self.assertEqual(validate.main(), 1)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(validate.main(), 1)
+                self.assertIn("companion document must be tracked", err.getvalue())
                 check.assert_not_called()
 
     def test_orphan_yaml(self):
@@ -54,7 +59,10 @@ class ValidatorTests(unittest.TestCase):
             self.file(root / "scripts", "a.sh", "echo ok\n")
             self.file(root / "scripts", "a.md", "doc\n")
             with patch.object(validate, "ROOT", root), patch.object(validate.subprocess, "check_output", return_value=b"scripts/a.sh\0scripts/a.md\0"), patch.object(validate, "validate_doc"), patch.object(validate, "syntax"):
-                self.assertEqual(validate.main(), 1)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(validate.main(), 1)
+                self.assertIn("script requires a category directory", err.getvalue())
 
 
 if __name__ == "__main__":
