@@ -49,7 +49,7 @@ Each evidence record distinguishes PR head SHA, base SHA and the tested merge co
 
 ### Timeouts and cleanup
 
-Every provider uses `timeout -k` with a bounded kill-after interval; a process that ignores SIGTERM cannot outlive the declared limit. Docker containers are tracked by cidfile and run label and removed by an `EXIT` trap, because killing the Docker client does not stop the container. QEMU disks, seeds and serial logs are removed after sanitized diagnostics are printed. QEMU failure output is limited to fixed `SCRIPTSBOX_*` markers; serial consoles, configuration, credentials and UUIDs are not uploaded.
+Every provider uses `timeout -k` with a bounded kill-after interval. The declared `SECONDS_LIMIT` is the SIGTERM deadline; the hard bound is that value plus the kill-after interval, so a process that ignores SIGTERM cannot outlive the documented hard bound. Docker containers are tracked by cidfile and run label and removed by an `EXIT` trap, because killing the Docker client does not stop the container. QEMU disks, seeds and serial logs are removed after sanitized diagnostics are printed. QEMU failure output is limited to fixed `SCRIPTSBOX_*` markers; serial consoles, configuration, credentials and UUIDs are not uploaded.
 
 ### Controlled HTTPS fixtures
 

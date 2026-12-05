@@ -11,11 +11,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: compatibility-${{ github.event.pull_request.number || github.ref }}
+  group: compatibility-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   plan:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -68,10 +69,10 @@ jobs:
           name: compatibility-${{ matrix.id }}
           path: compatibility.log
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
   infrastructure:
     name: infrastructure-tests
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.force_failure != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -89,6 +90,7 @@ jobs:
           name: infrastructure
           path: infrastructure.log
           if-no-files-found: error
+          overwrite: true
           retention-days: 30
   compatibility-tests:
     name: compatibility-tests
