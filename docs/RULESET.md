@@ -79,7 +79,7 @@ The Owner authorized the following decisions for PR #2:
 - **OD-05 — targeted Thread #23 remediation authorized.** The diagnostic sanitizer, exit-status propagation and regression tests are in scope.
 - **OD-06 — merge remains locked pending final Owner authorization.**
 
-These decisions disposition the earlier requests: S-01 is accepted under OD-01, S-02 under OD-02, S-03 under OD-03, and S-04 under OD-04. They do not turn an accepted limitation into a fix.
+The original request record is retained below. These decisions disposition the earlier requests: S-01 is accepted under OD-01, S-02 under OD-02, S-03 under OD-03, and S-04 under OD-04. They do not turn an accepted limitation into a fix.
 
 ## Owner Decision requested
 
