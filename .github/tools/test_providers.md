@@ -33,17 +33,17 @@ Runs only in GitHub Actions (`CI=true`) on the amd64 `ubuntu-24.04` runner. The 
 | --- | --- | --- |
 | github-hosted | pass | Exit 0, `E2E PASS` |
 | github-hosted | fail | Nonzero; `SCRIPTSBOX_DIAG=HOSTED_EXIT=3` |
-| github-hosted | ignores SIGTERM | Nonzero within 30 seconds |
+| github-hosted | ignores SIGTERM | Nonzero within the 5-second deadline plus 5-second kill-after and scheduling allowance (15-second bound) |
 | github-hosted | wrong OS version | Nonzero before the test |
 | docker | pass | Exit 0 |
 | docker | fail | Nonzero; `SCRIPTSBOX_DIAG=DOCKER_EXIT=3` |
-| docker | ignores SIGTERM | Nonzero; no container remains for `scriptsbox-run` |
+| docker | ignores SIGTERM | Nonzero within the 15-second deadline plus 10-second kill-after and allowance (30-second bound); no container remains for `scriptsbox-run` |
 | qemu | pass | Exit 0; one `SCRIPTSBOX_TEST_RESULT=PASS` marker |
 | qemu | test failure | Nonzero; `FAIL_MARKERS=1` |
 | qemu | missing marker (wrapper killed) | Nonzero; `PASS_MARKERS=0` and QEMU diagnostics |
-| qemu | host watchdog timeout | Nonzero; `SCRIPTSBOX_STAGE=delay`, `QEMU_EXIT=124` or `137`, `SCRIPTSBOX_QEMU_BUDGET=OK` for the 250-second watchdog interval |
+| qemu | host watchdog timeout | Nonzero; `SCRIPTSBOX_STAGE=delay`, `QEMU_EXIT=124` or `137`, `SCRIPTSBOX_QEMU_BUDGET=OK` for the 250-second watchdog interval, with `SCRIPTSBOX_QEMU_ELAPSED` at most 295 seconds |
 | qemu | guest test timeout | Nonzero; `SCRIPTSBOX_STAGE=test`, `QEMU_EXIT=0`, `FAIL_MARKERS=1` |
-| any | unsupported provider, architecture, timeout | Exit 2 |
+| any | unsupported provider, architecture, timeout, or leading-zero numeric input | Exit 2 |
 
 ## Dependencies and CI setup
 

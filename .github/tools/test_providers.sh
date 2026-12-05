@@ -44,6 +44,11 @@ assert_exit() { [ "$status" -eq "$2" ] && pass "$1 exit $2" || fail "$1 expected
 assert_contains() { grep -q -- "$2" "$tmp/$1.log" && pass "$1 contains $2" || fail "$1 missing $2"; }
 assert_under() { [ "$elapsed" -lt "$2" ] && pass "$1 finished in ${elapsed}s" || fail "$1 took ${elapsed}s (limit ${2}s)"; }
 assert_host_timeout() { grep -qE 'QEMU_EXIT=(124|137)' "$tmp/$1.log" && pass "$1 host watchdog fired" || fail "$1 host watchdog did not fire"; }
+assert_qemu_elapsed_max() {
+  local value
+  value=$(sed -n 's/^SCRIPTSBOX_QEMU_ELAPSED=//p' "$tmp/$1.log" | tail -1)
+  [ -n "$value" ] && [ "$value" -le "$2" ] && pass "$1 watchdog interval ${value}s <= ${2}s" || fail "$1 watchdog interval ${value:-missing} exceeds ${2}s"
+}
 
 # GitHub-hosted runner provider.
 run_case hosted-pass PROVIDER=github-hosted OS=ubuntu VERSION=24.04 ARCH=amd64 SECONDS_LIMIT=30 SCRIPTSBOX_FIXTURE_MODE=pass
@@ -53,7 +58,7 @@ assert_nonzero hosted-fail
 assert_contains hosted-fail 'SCRIPTSBOX_DIAG=HOSTED_EXIT=3'
 run_case hosted-term PROVIDER=github-hosted OS=ubuntu VERSION=24.04 ARCH=amd64 SECONDS_LIMIT=5 SCRIPTSBOX_FIXTURE_MODE=term
 assert_nonzero hosted-term
-assert_under hosted-term 30
+assert_under hosted-term 15
 run_case hosted-version PROVIDER=github-hosted OS=ubuntu VERSION=22.04 ARCH=amd64 SECONDS_LIMIT=30 SCRIPTSBOX_FIXTURE_MODE=pass
 assert_nonzero hosted-version
 
@@ -66,7 +71,7 @@ assert_contains docker-fail 'SCRIPTSBOX_DIAG=DOCKER_EXIT=3'
 docker_id="infra-$$"
 run_case docker-term PROVIDER=docker IMAGE=alpine:3.22 OS=alpine VERSION=3.22 ARCH=amd64 SECONDS_LIMIT=15 SCRIPTSBOX_FIXTURE_MODE=term SCRIPTSBOX_RUN_ID="$docker_id"
 assert_nonzero docker-term
-assert_under docker-term 60
+assert_under docker-term 30
 if [ -n "$(docker ps -aq --filter "label=scriptsbox-run=$docker_id")" ]; then
   fail "docker-term container still present after timeout"
 else
@@ -91,6 +96,7 @@ assert_nonzero qemu-timeout
 assert_host_timeout qemu-timeout
 assert_contains qemu-timeout 'SCRIPTSBOX_STAGE=delay'
 assert_contains qemu-timeout 'SCRIPTSBOX_QEMU_BUDGET=OK'
+assert_qemu_elapsed_max qemu-timeout 295
 run_case qemu-guest-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=5 QEMU_OVERHEAD=420 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=0
 assert_nonzero qemu-guest-timeout
 assert_contains qemu-guest-timeout 'QEMU_EXIT=0 PASS_MARKERS=0 FAIL_MARKERS=1'
@@ -108,6 +114,8 @@ run_case unsupported-arch PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=riscv64 SE
 assert_exit unsupported-arch 2
 run_case invalid-timeout PROVIDER=github-hosted OS=ubuntu VERSION=24.04 ARCH=amd64 SECONDS_LIMIT=abc
 assert_exit invalid-timeout 2
+run_case padded-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=090
+assert_exit padded-timeout 2
 
 if [ "$failures" -ne 0 ]; then
   echo "INFRA_RESULT=FAIL failures=$failures"

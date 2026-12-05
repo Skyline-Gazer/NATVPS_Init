@@ -80,6 +80,14 @@ class ExpandTests(unittest.TestCase):
                 self.tracked,
             )
 
+    def test_error_includes_script_name(self):
+        with self.assertRaisesRegex(ValueError, r"^scripts/cat/a\.sh: unsupported environment"):
+            generate_matrix.expand(
+                "scripts/cat/a.sh",
+                self.metadata([group(environment={"type": "vm", "provider": "bare-metal"})]),
+                self.tracked,
+            )
+
     def test_rejects_duplicate_environment(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             generate_matrix.expand("scripts/cat/a.sh", self.metadata([group(), group()]), self.tracked)

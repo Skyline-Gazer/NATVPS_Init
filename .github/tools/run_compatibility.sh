@@ -8,18 +8,18 @@ case "$ARCH" in amd64) expected_arch=x86_64;; arm64) expected_arch=aarch64;; *) 
 test "$(uname -m)" = "$expected_arch"
 case "$TEST" in scripts/*/tests/*.sh|.github/tools/tests/*.sh) ;; *) exit 2;; esac
 test -f "$TEST"
-case "$SECONDS_LIMIT" in ''|*[!0-9]*) exit 2;; esac
+case "$SECONDS_LIMIT" in ''|0?*|*[!0-9]*) exit 2;; esac
 [ "$SECONDS_LIMIT" -ge 1 ]
 # Boot allowance for the host-side QEMU watchdog; tests may shorten it.
 qemu_overhead=${QEMU_OVERHEAD:-420}
-case "$qemu_overhead" in ''|*[!0-9]*) exit 2;; esac
+case "$qemu_overhead" in ''|0?*|*[!0-9]*) exit 2;; esac
 [ "$qemu_overhead" -ge 30 ] && [ "$qemu_overhead" -le 900 ]
 # Infrastructure regression tests select fixture behavior; the product matrix leaves this unset.
 fixture_mode=${SCRIPTSBOX_FIXTURE_MODE:-pass}
 case "$fixture_mode" in pass|fail|term|hang|kill-parent) ;; *) exit 2;; esac
 # Test-only delay before the guest starts the test, so the host watchdog can be exercised.
 guest_delay=${SCRIPTSBOX_GUEST_DELAY:-0}
-case "$guest_delay" in ''|*[!0-9]*) exit 2;; esac
+case "$guest_delay" in ''|0?*|*[!0-9]*) exit 2;; esac
 [ "$guest_delay" -le 300 ]
 echo "Test: $SCRIPT | $OS $VERSION | $ARCH | $PROVIDER | commit $(git rev-parse HEAD)"
 case "$PROVIDER" in
@@ -133,8 +133,9 @@ data = {"write_files": [
 PY
     cloud-localds "$tmp/seed.img" "$tmp/user-data" "$tmp/meta-data"
     qemu-img resize "$tmp/disk.qcow2" 8G
-    budget=$((SECONDS_LIMIT + qemu_overhead))
-    qemu_start=$(date +%s)
+    budget=$((10#$SECONDS_LIMIT + 10#$qemu_overhead))
+    monotonic_ms() { python3 -c 'import time; print(time.monotonic_ns() // 1000000)'; }
+    qemu_start=$(monotonic_ms)
     set +e
     if [ "$ARCH" = amd64 ]; then
       timeout -k 30 "$budget" qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 2 -m 2048 \
@@ -149,7 +150,7 @@ PY
     fi
     qemu_status=$?
     set -e
-    qemu_elapsed=$(( $(date +%s) - qemu_start ))
+    qemu_elapsed=$(( ($(monotonic_ms) - qemu_start) / 1000 ))
     echo "SCRIPTSBOX_QEMU_ELAPSED=$qemu_elapsed"
     if [ "$qemu_elapsed" -ge "$budget" ]; then echo "SCRIPTSBOX_QEMU_BUDGET=OK"; else echo "SCRIPTSBOX_QEMU_BUDGET=SHORT"; fi
     tr -d '\r' < "$tmp/serial.log" > "$tmp/result.log"

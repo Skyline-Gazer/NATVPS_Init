@@ -46,6 +46,31 @@ def objects(x, keys, bool_keys=()):
     )
 
 
+def testing_metadata(x):
+    if not (
+        isinstance(x, dict)
+        and set(x) == {"required", "type", "test_matrix"}
+        and x["required"] is True
+        and x["type"] == "e2e"
+        and isinstance(x["test_matrix"], list)
+        and bool(x["test_matrix"])
+    ):
+        return False
+    for group in x["test_matrix"]:
+        if not isinstance(group, dict) or set(group) != {
+            "os", "versions", "architectures", "environment", "entrypoint", "timeout_seconds"
+        }:
+            return False
+        env = group["environment"]
+        if not isinstance(group["os"], str) or not strings(group["versions"]) or not strings(group["architectures"]):
+            return False
+        if not isinstance(env, dict) or set(env) != {"type", "provider"} or not all(isinstance(env[k], str) for k in env):
+            return False
+        if not isinstance(group["entrypoint"], str) or type(group["timeout_seconds"]) is not int:
+            return False
+    return True
+
+
 def is_script(p):
     if p.suffix.lower() in EXT:
         return True
@@ -77,6 +102,8 @@ def validate_doc(p, doc):
     }
     for k in ("summary", "language", "entrypoint", "privileges"):
         rules[k] = string(d[k])
+    production = p.is_relative_to(ROOT / "scripts") and "tests" not in p.relative_to(ROOT / "scripts").parts[:-1]
+    rules["testing"] = not production or testing_metadata(d.get("testing"))
     v = d["validation"]
     rules["validation"] = (
         isinstance(v, dict) and set(v) == {"status", "tested_versions", "evidence"}
