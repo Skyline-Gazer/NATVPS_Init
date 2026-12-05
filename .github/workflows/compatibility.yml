@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: compatibility-${{ github.event.pull_request.number || github.ref }}
+  group: compatibility-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action }}-${{ github.event.changes.base != null && 'base' || 'other' }}
   cancel-in-progress: true
 jobs:
   plan:
