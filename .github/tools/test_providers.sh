@@ -14,7 +14,7 @@ pass() { printf 'INFRA_PASS: %s\n' "$1"; }
 fail() { printf 'INFRA_FAIL: %s\n' "$1"; failures=$((failures + 1)); }
 
 run_case() {
-  local name=$1 start elapsed
+  local name=$1 start
   shift
   start=$(date +%s)
   set +e
