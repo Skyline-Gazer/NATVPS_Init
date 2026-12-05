@@ -1,7 +1,7 @@
 #!/bin/bash
 # Regression tests for fixed-marker QEMU diagnostics. Uses synthetic logs only.
 set -euo pipefail
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 cd "$root"
 source "$root/.github/tools/lib/qemu_diagnostics.sh"
 test "${CI:-}" = true || { echo "Run this only in GitHub Actions" >&2; exit 2; }
