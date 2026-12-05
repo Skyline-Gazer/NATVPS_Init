@@ -38,6 +38,8 @@ def expand(script, metadata, tracked):
             raise ValueError("environment values must be strings")
         if not validate.strings(versions) or not versions or not validate.strings(arches) or not arches:
             raise ValueError("nonempty version and architecture lists required")
+        if len(result) + len(versions) * len(arches) > 256:
+            raise ValueError(f"{script}: compatibility matrix exceeds 256 jobs")
         if type(seconds) is not int or not 10 <= seconds <= 1200:
             raise ValueError("timeout_seconds must be 10–1200")
         if not isinstance(entry, str) or not re.fullmatch(r"tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.sh", entry):
