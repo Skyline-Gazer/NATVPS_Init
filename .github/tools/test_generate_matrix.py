@@ -76,7 +76,7 @@ class ExpandTests(unittest.TestCase):
             generate_matrix.expand(
                 "scripts/cat/a.sh",
                 self.metadata([group(versions=[f"3.{i}" for i in range(17)],
-                                    architectures=[f"a{i}" for i in range(16)])]),
+                                    architectures=["amd64"] * 16)]),
                 self.tracked,
             )
 
