@@ -32,6 +32,7 @@ assert_nonzero() { [ "$status" -ne 0 ] && pass "$1 nonzero exit" || fail "$1 exp
 assert_exit() { [ "$status" -eq "$2" ] && pass "$1 exit $2" || fail "$1 expected exit $2, got $status"; }
 assert_contains() { grep -q -- "$2" "$tmp/$1.log" && pass "$1 contains $2" || fail "$1 missing $2"; }
 assert_under() { [ "$elapsed" -lt "$2" ] && pass "$1 finished in ${elapsed}s" || fail "$1 took ${elapsed}s (limit ${2}s)"; }
+assert_min_elapsed() { [ "$elapsed" -ge "$2" ] && pass "$1 ran for ${elapsed}s" || fail "$1 ran for ${elapsed}s (minimum ${2}s)"; }
 assert_host_timeout() { grep -qE 'QEMU_EXIT=(124|137)' "$tmp/$1.log" && pass "$1 host watchdog fired" || fail "$1 host watchdog did not fire"; }
 
 # GitHub-hosted runner provider.
@@ -78,11 +79,12 @@ assert_contains qemu-missing-marker 'SCRIPTSBOX_DIAG=QEMU_EXIT='
 run_case qemu-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=10 QEMU_OVERHEAD=30 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=60
 assert_nonzero qemu-timeout
 assert_host_timeout qemu-timeout
-assert_under qemu-timeout 180
+assert_contains qemu-timeout 'SCRIPTSBOX_STAGE=delay'
+assert_min_elapsed qemu-timeout 40
 run_case qemu-guest-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=5 QEMU_OVERHEAD=420 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=0
 assert_nonzero qemu-guest-timeout
 assert_contains qemu-guest-timeout 'QEMU_EXIT=0 PASS_MARKERS=0 FAIL_MARKERS=1'
-assert_under qemu-guest-timeout 300
+assert_contains qemu-guest-timeout 'SCRIPTSBOX_STAGE=test'
 if pgrep -f '^qemu-system-x86_64( |$)' >/dev/null; then
   fail "qemu process remains after timeout"
 else

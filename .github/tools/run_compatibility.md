@@ -69,7 +69,7 @@ The CI user needs passwordless `sudo` for QEMU packages. Docker requires the run
 
 ## Timeouts and cleanup
 
-- Every hosted, Docker and guest test command uses `timeout -k` so an ignored SIGTERM cannot outlive the declared limit. The QEMU host watchdog also uses `timeout -k 30` with `SECONDS_LIMIT + QEMU_OVERHEAD`.
+- Every hosted, Docker and guest test command uses `timeout -k` so an ignored SIGTERM cannot outlive the declared limit. The QEMU host watchdog also uses `timeout -k 30` with `SECONDS_LIMIT + QEMU_OVERHEAD`. Infrastructure tests assert the guest stage and the watchdog budget separately from setup time.
 - Docker containers are named, tracked with `--cidfile` and labeled; an `EXIT` trap runs `docker rm -f`. Killing the Docker client after the kill-after interval does not stop the container, so the trap is required.
 - QEMU temporary disks, seed and serial logs are removed by the `EXIT` trap after diagnostics.
 - A missing `SCRIPTSBOX_TEST_RESULT=PASS`, a `FAIL` marker, a nonzero QEMU exit or a watchdog timeout fails the job.

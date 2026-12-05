@@ -1,7 +1,7 @@
 name: Validate
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 permissions:
   contents: read
 concurrency:
@@ -10,6 +10,7 @@ concurrency:
 jobs:
   release-source:
     name: release-source
+    if: github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Require same-repository dev branch
