@@ -71,6 +71,15 @@ class ExpandTests(unittest.TestCase):
         with self.subTest(architectures=[]), self.assertRaisesRegex(ValueError, "version and architecture"):
             generate_matrix.expand("scripts/cat/a.sh", self.metadata([group(architectures=[])]), self.tracked)
 
+    def test_rejects_oversized_group_before_expansion(self):
+        with self.assertRaisesRegex(ValueError, "exceeds 256"):
+            generate_matrix.expand(
+                "scripts/cat/a.sh",
+                self.metadata([group(versions=[f"3.{i}" for i in range(17)],
+                                    architectures=[f"a{i}" for i in range(16)])]),
+                self.tracked,
+            )
+
     def test_rejects_duplicate_environment(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             generate_matrix.expand("scripts/cat/a.sh", self.metadata([group(), group()]), self.tracked)

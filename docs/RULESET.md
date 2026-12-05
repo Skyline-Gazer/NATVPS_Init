@@ -60,12 +60,12 @@ Settings → General → Default branch: dev。GitHub 默认 PR base 因此可�
 - That every review finding is semantically correct or confirmed by the reviewer.
 - That a successful bot status means no unresolved findings.
 - That the deployed matrix was not weakened by editing the workflow in the same PR.
-- That a retargeted PR was validated. Retargeting is not revalidated; required checks for the new merge commit remain pending, so the PR is blocked until it is closed and reopened or a new commit is pushed.
+- That a retargeted PR was validated. Retargeting is not revalidated, and pending checks are not a guaranteed barrier: if the new merge commit has no status, GitHub can evaluate required checks against the unchanged head commit. The primary control is to open the PR directly against `main`; after any retarget, do not merge until required checks pass on a commit produced or tested for the `main` base.
 
 ## Release procedure
 
 - Open the release PR directly from `dev` against `main`. Do not retarget a PR from `dev` to `main`.
-- A retargeted PR is fail-closed: no workflow runs for the new base, required checks stay pending, and the PR cannot merge. Close and reopen it, or push a new commit, to trigger a full run.
+- A retargeted PR is not revalidated. Do not rely on pending checks as a barrier; if one is retargeted despite this procedure, close and reopen it or push a new commit, then verify the required checks ran on a commit produced or tested for the `main` base before merging.
 - Subscribing to `edited` and skipping jobs when the base did not change was rejected: a skipped required check reports success and can hide a real failure.
 
 ## Owner Decision requested

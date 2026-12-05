@@ -59,7 +59,7 @@ The same dependency installation is used by the `script-docs` job for the valida
 - Supported environments: Docker (`alpine`, `ubuntu`, `debian` allowlisted versions), GitHub-hosted Ubuntu VM, and QEMU Alpine (`3.22.6`, `3.23.6`). Bare-metal and unknown providers fail.
 - Duplicate `(os, version, arch, environment, provider)` rows fail.
 - Test helpers under a `tests/` directory are skipped; they are not production scripts.
-- YAML duplicate keys, missing front matter and more than 256 rows fail.
+- Each group is rejected before expansion when its version × architecture product would exceed 256 rows; YAML duplicate keys, missing front matter and a cumulative matrix over 256 rows also fail.
 
 ## Verification
 

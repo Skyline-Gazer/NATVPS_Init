@@ -25,7 +25,7 @@ validation:
 
 # Execute one compatibility test
 
-Runs one validated matrix row in a disposable environment. Invoke it only from the `execute` job in `.github/workflows/compatibility.yml` on GitHub Actions; it is not intended for personal hosts.
+Runs one validated matrix row in a disposable environment. It is invoked by the `execute` job in `.github/workflows/compatibility.yml` and by `.github/tools/test_providers.sh` in the `infrastructure-tests` job, on GitHub Actions. It is not intended for personal hosts.
 
 ## Inputs
 
