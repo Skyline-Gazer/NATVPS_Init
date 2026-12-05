@@ -12,6 +12,8 @@ silent: false
 dependencies:
   - {name: Bash, version: "unverified", required_for: "execution"}
   - {name: sed, version: "unverified", required_for: "synthetic log variants"}
+privileges: "None; synthetic logs only"
+side_effects: ["Writes temporary synthetic logs under the runner temp directory"]
 validation:
   status: unverified
   tested_versions: []
