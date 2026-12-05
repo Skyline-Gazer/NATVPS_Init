@@ -7,6 +7,6 @@ case "$mode" in
   fail) echo "FIXTURE=FAIL"; exit 3 ;;
   term) trap '' TERM; echo "FIXTURE=TERM_IGNORED"; i=0; while [ "$i" -lt 600 ]; do sleep 1; i=$((i+1)); done ;;
   hang) echo "FIXTURE=HANG"; sleep 600 ;;
-  kill-parent) echo "FIXTURE=KILL_PARENT"; kill -KILL "$(cat /run/scriptsbox-wrapper.pid)" ;;
+  kill-parent) echo "FIXTURE=KILL_PARENT"; kill -KILL "$PPID" ;;
   *) exit 2 ;;
 esac

@@ -73,7 +73,7 @@ assert_nonzero qemu-fail
 assert_contains qemu-fail 'FAIL_MARKERS=1'
 run_case qemu-missing-marker PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=60 QEMU_OVERHEAD=90 SCRIPTSBOX_FIXTURE_MODE=kill-parent
 assert_nonzero qemu-missing-marker
-assert_contains qemu-missing-marker 'PASS_MARKERS=0'
+assert_contains qemu-missing-marker 'PASS_MARKERS=0 FAIL_MARKERS=0'
 assert_contains qemu-missing-marker 'SCRIPTSBOX_DIAG=QEMU_EXIT='
 run_case qemu-timeout PROVIDER=qemu OS=alpine VERSION=3.22.6 ARCH=amd64 SECONDS_LIMIT=10 QEMU_OVERHEAD=30 SCRIPTSBOX_FIXTURE_MODE=hang SCRIPTSBOX_GUEST_DELAY=60
 assert_nonzero qemu-timeout

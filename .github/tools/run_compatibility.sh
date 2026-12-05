@@ -102,22 +102,26 @@ guest = """#!/bin/sh
 set -eu
 exec > /dev/%s 2>&1
 echo SCRIPTSBOX_GUEST_STARTED
-echo $$ > /run/scriptsbox-wrapper.pid
-sleep %s
+echo SCRIPTSBOX_STAGE=delay
+delay=%s
+if [ "$delay" -gt 0 ]; then sleep "$delay"; fi
+echo SCRIPTSBOX_STAGE=extract
 mkdir /repo
 tar -xzf /root/scriptsbox.tar.gz -C /repo
 cd /repo
+echo SCRIPTSBOX_STAGE=verify
 test "$(cat /etc/alpine-release)" = %s
 test "$(uname -m)" = %s
 echo "SCRIPTSBOX_OS=$(cat /etc/alpine-release)"
 echo "SCRIPTSBOX_ARCH=$(uname -m)"
+echo SCRIPTSBOX_STAGE=test
 if SCRIPTSBOX_FIXTURE_MODE=%s timeout -k 10 %s sh %s; then
     echo SCRIPTSBOX_TEST_RESULT=PASS
 else
     echo SCRIPTSBOX_TEST_RESULT=FAIL
 fi
 poweroff
-""" % (serial, shlex.quote(version), shlex.quote(arch), delay, shlex.quote(mode), limit, shlex.quote(test))
+""" % (serial, delay, shlex.quote(version), shlex.quote(arch), shlex.quote(mode), limit, shlex.quote(test))
 data = {"write_files": [
     {"path": "/root/scriptsbox.tar.gz", "encoding": "b64", "permissions": "0600",
      "content": base64.b64encode((root / "repo.tar.gz").read_bytes()).decode()},
@@ -150,10 +154,10 @@ PY
       echo "SCRIPTSBOX_DIAG=QEMU_EXIT=$qemu_status PASS_MARKERS=$pass_markers FAIL_MARKERS=$fail_markers"
       # Print only fixed SCRIPTSBOX markers: no serial console, configuration,
       # credentials or UUIDs reach the uploaded workflow log.
-      grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$' "$tmp/result.log" | tail -n 200 || :
+      grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$|^/root/run-test\.sh: |^Kernel panic' "$tmp/result.log" | tail -n 200 || :
       exit 1
     fi
-    grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$' "$tmp/result.log" || true
+    grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$|^/root/run-test\.sh: |^Kernel panic' "$tmp/result.log" || true
     ;;
   *) echo "Unsupported provider" >&2; exit 2 ;;
 esac
