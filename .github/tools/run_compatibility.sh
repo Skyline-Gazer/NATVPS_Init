@@ -154,10 +154,10 @@ PY
       echo "SCRIPTSBOX_DIAG=QEMU_EXIT=$qemu_status PASS_MARKERS=$pass_markers FAIL_MARKERS=$fail_markers"
       # Print only fixed SCRIPTSBOX markers: no serial console, configuration,
       # credentials or UUIDs reach the uploaded workflow log.
-      grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$|^/root/run-test\.sh: |^Kernel panic' "$tmp/result.log" | tail -n 200 || :
+      grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$' "$tmp/result.log" | tail -n 200 || :
       exit 1
     fi
-    grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$|^/root/run-test\.sh: |^Kernel panic' "$tmp/result.log" || true
+    grep -E '^SCRIPTSBOX_GUEST_STARTED$|^SCRIPTSBOX_[A-Z_]+=[A-Za-z0-9_.:/ +=-]+$' "$tmp/result.log" || true
     ;;
   *) echo "Unsupported provider" >&2; exit 2 ;;
 esac
