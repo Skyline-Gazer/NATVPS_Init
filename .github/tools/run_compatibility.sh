@@ -15,7 +15,7 @@ case "$qemu_overhead" in ''|*[!0-9]*) exit 2;; esac
 [ "$qemu_overhead" -ge 30 ] && [ "$qemu_overhead" -le 900 ]
 # Infrastructure regression tests select fixture behavior; the product matrix leaves this unset.
 fixture_mode=${SCRIPTSBOX_FIXTURE_MODE:-pass}
-case "$fixture_mode" in pass|fail|term|hang|kill-init) ;; *) exit 2;; esac
+case "$fixture_mode" in pass|fail|term|hang|kill-parent) ;; *) exit 2;; esac
 echo "Test: $SCRIPT | $OS $VERSION | $ARCH | $PROVIDER | commit $(git rev-parse HEAD)"
 case "$PROVIDER" in
   docker)
