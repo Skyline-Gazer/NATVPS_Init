@@ -98,6 +98,7 @@ guest = """#!/bin/sh
 set -eu
 exec > /dev/%s 2>&1
 echo SCRIPTSBOX_GUEST_STARTED
+echo $$ > /run/scriptsbox-wrapper.pid
 mkdir /repo
 tar -xzf /root/scriptsbox.tar.gz -C /repo
 cd /repo

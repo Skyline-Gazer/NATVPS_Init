@@ -2,8 +2,6 @@ name: Compatibility
 on:
   pull_request:
     branches: [main]
-    # A retargeted release PR emits only `edited`; jobs below rerun when the base changed.
-    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
     inputs:
       force_failure:
@@ -13,11 +11,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: compatibility-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action }}-${{ github.event.changes.base != null && 'base' || 'other' }}
+  group: compatibility-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   plan:
-    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -38,7 +35,6 @@ jobs:
           fi
   execute:
     needs: plan
-    if: github.event.action != 'edited' || github.event.changes.base != null
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -75,7 +71,7 @@ jobs:
           retention-days: 30
   infrastructure:
     name: infrastructure-tests
-    if: (github.event.action != 'edited' || github.event.changes.base != null) && (github.event_name != 'workflow_dispatch' || github.event.inputs.force_failure != 'true')
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.force_failure != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -96,7 +92,7 @@ jobs:
           retention-days: 30
   compatibility-tests:
     name: compatibility-tests
-    if: always() && (github.event.action != 'edited' || github.event.changes.base != null)
+    if: always()
     needs: [plan, execute, infrastructure]
     runs-on: ubuntu-24.04
     steps:

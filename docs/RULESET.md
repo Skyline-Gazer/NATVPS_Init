@@ -37,7 +37,7 @@ Settings → General → Default branch: dev。GitHub 默认 PR base 因此可�
 - GitHub Actions "Required workflows" and organization rulesets are not available on the current org plan. "Restrict file paths" is a push-ruleset rule for private or internal repositories and does not apply to this public repository.
 - A skipped job reports `success`; `neutral` and `skipped` statuses also satisfy required checks. A successful CodeRabbit or Sourcery check can mean analysis completed with findings.
 - Required checks are bound to the expected app, but any workflow job in this repository can report a check under the GitHub Actions app if it declares sufficient `permissions`. Required check names alone cannot distinguish the intended job from a replacement job.
-- Skipped workflows due to branch/path filtering leave required checks pending; only job-level `if` skips report success. The release workflows therefore subscribe to `edited` and skip jobs when the base did not change.
+- Skipped workflows due to branch/path filtering leave required checks pending, but a job skipped by `if` reports `success`. A later skipped check suite can therefore mask an earlier real failure. For that reason the release workflows do not subscribe to `edited` with skipped jobs.
 - A workflow run triggered by `workflow_dispatch` does not satisfy a required check on a pull request.
 
 ## Owner authorization
@@ -60,7 +60,13 @@ Settings → General → Default branch: dev。GitHub 默认 PR base 因此可�
 - That every review finding is semantically correct or confirmed by the reviewer.
 - That a successful bot status means no unresolved findings.
 - That the deployed matrix was not weakened by editing the workflow in the same PR.
-- That a retargeted PR was actually validated; the `edited` subscription is configured but has not been exercised by a dedicated isolated PR.
+- That a retargeted PR was validated. Retargeting is not revalidated; required checks for the new merge commit remain pending, so the PR is blocked until it is closed and reopened or a new commit is pushed.
+
+## Release procedure
+
+- Open the release PR directly from `dev` against `main`. Do not retarget a PR from `dev` to `main`.
+- A retargeted PR is fail-closed: no workflow runs for the new base, required checks stay pending, and the PR cannot merge. Close and reopen it, or push a new commit, to trigger a full run.
+- Subscribing to `edited` and skipping jobs when the base did not change was rejected: a skipped required check reports success and can hide a real failure.
 
 ## Owner Decision requested
 

@@ -2,17 +2,14 @@ name: Validate
 on:
   pull_request:
     branches: [main]
-    # A retargeted release PR emits only `edited`; jobs below rerun when the base changed.
-    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 concurrency:
-  group: validate-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action }}-${{ github.event.changes.base != null && 'base' || 'other' }}
+  group: validate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   release-source:
     name: release-source
-    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     steps:
       - name: Require same-repository dev branch
@@ -25,7 +22,6 @@ jobs:
           test "$HEAD_REPO" = "$REPO"
   script-docs:
     name: script-docs
-    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
