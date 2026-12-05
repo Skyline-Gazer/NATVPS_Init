@@ -12,7 +12,7 @@ silent: false
 dependencies:
   - {name: Bash, version: "unverified", required_for: "execution"}
   - {name: Docker, version: "unverified", required_for: "container provider"}
-  - {name: QEMU, cloud-image-utils and curl, version: "unverified", required_for: "VM provider"}
+  - {name: "QEMU, cloud-image-utils and curl", version: "unverified", required_for: "VM provider"}
   - {name: sudo, version: "unverified", required_for: "QEMU package installation"}
   - {name: Git, version: "unverified", required_for: "repository archive"}
 privileges: "CI runner user with passwordless sudo"
