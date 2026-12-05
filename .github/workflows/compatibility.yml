@@ -66,10 +66,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: compatibility-${{ matrix.id }}
+          name: compatibility-${{ matrix.id }}-attempt-${{ github.run_attempt }}
           path: compatibility.log
           if-no-files-found: error
-          overwrite: true
           retention-days: 30
   infrastructure:
     name: infrastructure-tests
@@ -87,10 +86,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: infrastructure
+          name: infrastructure-attempt-${{ github.run_attempt }}
           path: infrastructure.log
           if-no-files-found: error
-          overwrite: true
           retention-days: 30
   compatibility-tests:
     name: compatibility-tests
